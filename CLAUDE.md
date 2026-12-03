@@ -9,7 +9,7 @@ History lives in RELEASE.md.
 - Before implementing anything, always first briefly describe what you'll be doing and ask for my consent.
 - After implementation, write down in RELEASE.md file what was implemented in the format "Date: Implementation
   Description" (and in the consuming repo's RELEASE.md when the change is made for it, e.g. sld-editor's)
-- Use Go 1.26
+- Use Go 1.27
 - Don't use a lot of code comments. For function describe arguments and results. The best comments is a code.
 - use go fix ./...
 - Do not use actual diagram names in comments or in files saved in Git
