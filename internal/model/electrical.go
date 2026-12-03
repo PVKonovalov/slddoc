@@ -8,12 +8,14 @@ package model
 //   - Generator/SynchronousCompensator/SynchronousMotor (SynchronousMachine):
 //     RatedS, RatedU, MinP, MaxP, MinQ, MaxQ
 //   - Capacitor/CapacitorBank/ReactorShunt (LinearShuntCompensator):
-//     NomU, BPerSection, GPerSection, MaximumSections, NormalSections
+//     NomU, BPerSection, B0PerSection, GPerSection, MaximumSections, NormalSections
 //   - Reactor/ChokeCoil (SeriesCompensator): R, X
 //   - switching devices and fuses: RatedCurrent
 //   - BusBarSection: IpMax
-//   - Load (EnergyConsumer), and a LinkToObject connector exported as one: P, Q
+//   - Load (EnergyConsumer): P, Q, NomU, PExponent, QExponent; a LinkToObject connector exported as one: P, Q
 //   - NetworkInfeed (ExternalNetworkInjection and the like): MinP, MaxP, MinQ, MaxQ
+//   - a source (the SynchronousMachine classes and NetworkInfeed) as a power flow takes it: RatedS, RatedU,
+//     SourceMode, USet, UAngle, TargetU, P, Q (load sign convention, see P), R, X, R0, X0, Ideal
 //   - StaticVarCompensator: CapacitiveRating, InductiveRating, Slope
 //
 // A PowerTransformer keeps its parameters on each TransformerWinding.
@@ -44,7 +46,8 @@ type Electrical struct {
 	MaximumSections *int     `xml:"maximumSections,attr,omitempty" json:"maximumSections,omitempty"`
 	NormalSections  *int     `xml:"normalSections,attr,omitempty" json:"normalSections,omitempty"`
 
-	// P (MW) and Q (Mvar) are a load's fixed active and reactive power.
+	// P (MW) and Q (Mvar) are an item's fixed active and reactive power, on every item in CIM's load sign
+	// convention: positive is drawn from the network, so a producing source has negative values.
 	P *float64 `xml:"p,attr,omitempty" json:"p,omitempty"`
 	Q *float64 `xml:"q,attr,omitempty" json:"q,omitempty"`
 
@@ -54,7 +57,29 @@ type Electrical struct {
 	// Slope is an SVC's voltage change per reactive power, kV/Mvar.
 	Slope *float64 `xml:"slope,attr,omitempty" json:"slope,omitempty"`
 
+	// B0PerSection is a shunt's zero-sequence susceptance per section, S.
+	B0PerSection *float64 `xml:"b0PerSection,attr,omitempty" json:"b0PerSection,omitempty"`
+
+	// PExponent and QExponent are a load's voltage exponents (CIM LoadResponseCharacteristic).
+	PExponent *float64 `xml:"pExponent,attr,omitempty" json:"pExponent,omitempty"`
+	QExponent *float64 `xml:"qExponent,attr,omitempty" json:"qExponent,omitempty"`
+
+	// SourceMode says where a source's USet and UAngle apply: SourceAtTerminal or SourceBehindImpedance. USet and
+	// TargetU (the voltage setpoint) are per unit of RatedU, UAngle is in degrees. A source's R, X, R0, X0 are its
+	// internal impedance in Ω at RatedU; Ideal says it has none (R = X = 0), as against unknown.
+	SourceMode string   `xml:"sourceMode,attr,omitempty" json:"sourceMode,omitempty"`
+	USet       *float64 `xml:"uSet,attr,omitempty" json:"uSet,omitempty"`
+	UAngle     *float64 `xml:"uAngle,attr,omitempty" json:"uAngle,omitempty"`
+	TargetU    *float64 `xml:"targetU,attr,omitempty" json:"targetU,omitempty"`
+	Ideal      bool     `xml:"ideal,attr,omitempty" json:"ideal,omitempty"`
+
 	// RatedCurrent and IpMax are in A.
 	RatedCurrent *float64 `xml:"ratedCurrent,attr,omitempty" json:"ratedCurrent,omitempty"`
 	IpMax        *float64 `xml:"ipMax,attr,omitempty" json:"ipMax,omitempty"`
 }
+
+// Source modes (Electrical.SourceMode).
+const (
+	SourceAtTerminal      = "terminal"
+	SourceBehindImpedance = "behindImpedance"
+)

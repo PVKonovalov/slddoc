@@ -95,6 +95,17 @@ type User struct {
 	Y      int    `xml:"y,attr"`
 	Orient int    `xml:"orient,attr"`
 	Params Params `xml:"paramlist>param"`
+
+	// key identifies a component taken out of a module (Key).
+	key string
+}
+
+// Key identifies the component within its case, for the answers to the import's questions.
+func (u *User) Key() string {
+	if u.key != "" {
+		return u.key
+	}
+	return fmt.Sprintf("%s@%d,%d", u.Defn, u.X, u.Y)
 }
 
 // Split returns the library and the name of the component's definition.
@@ -111,6 +122,28 @@ type Wire struct {
 	Vertices []Vertex `xml:"vertex"`
 	Params   Params   `xml:"paramlist>param"`
 	User     *User    `xml:"User"`
+
+	key string
+}
+
+// Key identifies a busbar or line within its case.
+func (w *Wire) Key() string {
+	if w.key != "" {
+		return w.key
+	}
+	return wireKey(w)
+}
+
+func wireKey(w *Wire) string {
+	var at Point
+	if p := w.Points(); len(p) > 0 {
+		at = p[0]
+	}
+	name := w.Params.Get("Name")
+	if w.User != nil {
+		name = w.User.Params.Get("Name")
+	}
+	return fmt.Sprintf("%s:%s@%d,%d", w.Class, name, at.X, at.Y)
 }
 
 // Vertex is a wire vertex relative to the wire's position.

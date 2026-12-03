@@ -22,6 +22,8 @@ type Connection struct {
 	// Net is the 1-based id of the node the port is on, 0 for a signal port.
 	Net    int
 	Signal bool
+	// SignalNet is the 1-based id of a signal port's control net.
+	SignalNet int
 	// Open says an equipment port reaches no bus, ground or other equipment.
 	Open bool
 }
@@ -55,6 +57,8 @@ type Line struct {
 	Coupled bool
 	// Module is the module placed on the main canvas around the line, nil for a line drawn on the canvas.
 	Module *User
+	// Key identifies the line within its case.
+	Key string
 	// Vertices is the drawn path of a line on the main canvas.
 	Vertices []Point
 	Ends     []Connection
@@ -83,10 +87,22 @@ type Topology struct {
 	Components []*Component
 	Lines      []*Line
 	Nets       []Net
+	// Taps pairs each constant block with a transformer's tap input.
+	Taps []Tap
 	// Modules are the local modules without electrical ports.
 	Modules []*User
 	// Unknown counts the components the port table lacks, by definition.
 	Unknown map[string]int
+
+	// Flattened are the modules whose contents were taken onto the main canvas, each in a block of its own.
+	Flattened []*Module
+
+	// conflicts is found on first use, on the connections as drawn.
+	conflicts []NameConflict
+	// canvas is the main canvas with the flattened modules' contents.
+	canvas *Canvas
+	// wires is the electrical wire graph, for tracing how a port reaches its node.
+	wires map[Point][]wireStep
 }
 
 // BusNames returns the names of the buses on the node.
@@ -120,11 +136,12 @@ func (u unionFind) join(a, b int) { u[u.find(a)] = u.find(b) }
 
 // Connect rebuilds the connections of the case's main canvas (docs/PSCX_FORMAT.md §2) with the library ports in table.
 func Connect(c *Case, table PortTable) (*Topology, error) {
-	main, err := c.Main()
+	t := &Topology{Unknown: map[string]int{}, wires: map[Point][]wireStep{}}
+	main, links, err := t.flatten(c, table)
 	if err != nil {
 		return nil, err
 	}
-	t := &Topology{Unknown: map[string]int{}}
+	t.canvas = main
 	var uf unionFind
 	var points []Point
 	ids := map[Point]int{}
@@ -150,12 +167,14 @@ func Connect(c *Case, table PortTable) (*Topology, error) {
 			for i := 1; i < len(p); i++ {
 				uf.join(node(p[i-1]), node(p[i]))
 				segments = append(segments, [2]Point{p[i-1], p[i]})
+				t.wires[p[i-1]] = append(t.wires[p[i-1]], wireStep{to: p[i]})
+				t.wires[p[i]] = append(t.wires[p[i]], wireStep{to: p[i-1]})
 			}
 		case "TLine":
 			if p := w.Points(); len(p) >= 2 && w.User != nil {
 				_, row := w.User.Split()
 				t.Lines = append(t.Lines, &Line{
-					Name: w.User.Params.Get("Name"), Wrapper: w.User, Row: c.Definition(row), Vertices: p,
+					Name: w.User.Params.Get("Name"), Wrapper: w.User, Row: c.Definition(row), Vertices: p, Key: w.Key(),
 					Ends: []Connection{{Name: "A", At: p[0]}, {Name: "B", At: p[len(p)-1]}},
 				})
 			}
@@ -164,6 +183,12 @@ func Connect(c *Case, table PortTable) (*Topology, error) {
 
 	for _, u := range main.Users {
 		t.place(c, table, u)
+	}
+	// A module's port and its node inside are one point drawn twice.
+	for _, l := range links {
+		uf.join(node(l[0]), node(l[1]))
+		t.wires[l[0]] = append(t.wires[l[0]], wireStep{to: l[1]})
+		t.wires[l[1]] = append(t.wires[l[1]], wireStep{to: l[0]})
 	}
 
 	var signals []Point
@@ -219,11 +244,15 @@ func Connect(c *Case, table PortTable) (*Topology, error) {
 	}
 	for _, comp := range t.Components {
 		if comp.PassThrough {
-			uf.join(ids[comp.Ports[0].At], ids[comp.Ports[1].At])
+			a, b := comp.Ports[0].At, comp.Ports[1].At
+			uf.join(ids[a], ids[b])
+			t.wires[a] = append(t.wires[a], wireStep{to: b, meter: comp})
+			t.wires[b] = append(t.wires[b], wireStep{to: a, meter: comp})
 		}
 	}
 
 	t.number(uf, ids, busNode)
+	t.taps()
 	return t, nil
 }
 
@@ -243,8 +272,8 @@ func (t *Topology) place(c *Case, table PortTable, u *User) {
 			t.Modules = append(t.Modules, u)
 			return
 		}
-		if l := moduleLine(c, def); l != nil && len(ports) == 2 {
-			l.Module, l.Ends = u, ports
+		if l := moduleLine(c, table, def); l != nil && len(ports) == 2 {
+			l.Module, l.Ends, l.Key = u, ports, u.Key()
 			t.Lines = append(t.Lines, l)
 			return
 		}
@@ -268,8 +297,9 @@ func (t *Topology) place(c *Case, table PortTable, u *User) {
 }
 
 // moduleLine returns the line a module's canvas holds, without its ends: a TLine, or a coupled PI section.
-func moduleLine(c *Case, def *Definition) *Line {
-	if def.Canvas == nil {
+func moduleLine(c *Case, table PortTable, def *Definition) *Line {
+	// A module holding anything else besides is not a mere wrapper.
+	if def.Canvas == nil || holdsEquipment(table, def.Canvas) {
 		return nil
 	}
 	for _, w := range def.Canvas.Wires {
@@ -312,6 +342,7 @@ func (t *Topology) number(uf unionFind, ids map[Point]int, busNode []int) {
 	var equipment []*Connection
 	assign := func(p *Connection, counts bool) {
 		if p.Signal {
+			p.SignalNet = uf.find(ids[p.At]) + 1
 			return
 		}
 		p.Net = net(ids[p.At])
@@ -378,7 +409,10 @@ var (
 
 // NameConflicts returns the lines whose "…A_B…" name disagrees with the numbers of their end buses.
 func (t *Topology) NameConflicts() []NameConflict {
-	var out []NameConflict
+	if t.conflicts != nil {
+		return t.conflicts
+	}
+	out := []NameConflict{}
 	for _, l := range t.Lines {
 		named := digits.FindAllString(l.Name, 2)
 		if len(named) != 2 || len(l.Ends) != 2 {
@@ -401,5 +435,44 @@ func (t *Topology) NameConflicts() []NameConflict {
 			out = append(out, NameConflict{Line: l, NameBuses: [2]int{a, b}, DrawnBuses: [2]int{drawn[0], drawn[1]}})
 		}
 	}
+	t.conflicts = out
 	return out
+}
+
+// Tap is a constant block and the transformer it stands for. Connected says the block drives the transformer's tap
+// input; otherwise it only stands beside the transformer, PSCAD ignores it and it must not be applied.
+type Tap struct {
+	Transformer, Const *Component
+	Connected          bool
+}
+
+// taps pairs the constants with the tapped transformers: by their control net, else with the nearest one.
+func (t *Topology) taps() {
+	var tapped, consts []*Component
+	for _, c := range t.Components {
+		switch {
+		case c.Port("Tap") != nil:
+			tapped = append(tapped, c)
+		case c.User.Defn == "master:const" && c.Port("Out") != nil:
+			consts = append(consts, c)
+		}
+	}
+	for _, k := range consts {
+		out := k.Port("Out").SignalNet
+		i := slices.IndexFunc(tapped, func(x *Component) bool {
+			return x.User.Params.Get("Tap") != "0" && x.Port("Tap").SignalNet == out
+		})
+		if i >= 0 {
+			t.Taps = append(t.Taps, Tap{Transformer: tapped[i], Const: k, Connected: true})
+			continue
+		}
+		if len(tapped) == 0 {
+			continue
+		}
+		distance := func(x *Component) int {
+			return max(x.User.X-k.User.X, k.User.X-x.User.X) + max(x.User.Y-k.User.Y, k.User.Y-x.User.Y)
+		}
+		nearest := slices.MinFunc(tapped, func(a, b *Component) int { return distance(a) - distance(b) })
+		t.Taps = append(t.Taps, Tap{Transformer: nearest, Const: k})
+	}
 }

@@ -2,6 +2,7 @@ package pscx
 
 import (
 	"errors"
+	"maps"
 	"math"
 	"os"
 	"slices"
@@ -183,49 +184,38 @@ func TestSampleDetails(t *testing.T) {
 	}
 }
 
-// The consts reaching a tap port, over a signal wire or directly. Three transformers of the 39 sample have a const
-// beside them that touches nothing (docs/PSCX_FORMAT.md §7).
-func TestTapSignals(t *testing.T) {
-	for bus, want := range map[string]int{"09": 3, "30": 4, "39": 9, "118": 0} {
-		top := load(t, bus)
-		outputs := map[Point]bool{}
-		for _, c := range components(top, "master:const") {
-			outputs[c.Port("Out").At] = true
-		}
-		f, err := os.Open("testdata/ieee_" + bus + "_bus.pscx")
-		if err != nil {
-			t.Fatal(err)
-		}
-		parsed, err := Parse(f)
-		f.Close()
-		if err != nil {
-			t.Fatal(err)
-		}
-		main, _ := parsed.Main()
-		got := 0
-		for _, c := range components(top, "master:xfmr-3p2w") {
-			if c.User.Params.Get("Tap") == "0" {
-				continue
+// Connected tap constants carry the IEEE ratios; the three the 39 sample leaves unconnected are reported as such.
+func TestTaps(t *testing.T) {
+	type ratios = map[[2]int]float64
+	for _, tc := range []struct {
+		bus                     string
+		connected, disconnected ratios
+	}{
+		{"09", ratios{{1, 4}: 1, {2, 7}: 1, {3, 9}: 1}, ratios{}},
+		{"30", ratios{{6, 9}: 0.978, {6, 10}: 0.969, {4, 12}: 0.932, {27, 28}: 0.968}, ratios{}},
+		{"39", ratios{{2, 30}: 1.025, {10, 32}: 1.07, {19, 20}: 1.06, {19, 33}: 1.07, {20, 34}: 1.009, {22, 35}: 1.025,
+			{23, 36}: 1.0, {25, 37}: 1.025, {29, 38}: 1.025}, ratios{{11, 12}: 1.006, {12, 13}: 1.006, {6, 31}: 0.8571}},
+		{"118", ratios{}, ratios{}},
+	} {
+		top := load(t, tc.bus)
+		connected, disconnected := ratios{}, ratios{}
+		for _, tap := range top.Taps {
+			a, b := busNumber(top, tap.Transformer.Port("W1").Net), busNumber(top, tap.Transformer.Port("W2").Net)
+			v, err := ParseQuantity(tap.Const.User.Params.Get("Value"))
+			if err != nil {
+				t.Fatal(err)
 			}
-			reached := map[Point]bool{c.Port("Tap").At: true}
-			for range 3 {
-				for _, w := range main.Wires {
-					if w.Class == "WireOrthogonal" && slices.ContainsFunc(w.Points(), func(p Point) bool { return reached[p] }) {
-						for _, p := range w.Points() {
-							reached[p] = true
-						}
-					}
-				}
+			into := disconnected
+			if tap.Connected {
+				into = connected
 			}
-			for p := range reached {
-				if outputs[p] {
-					got++
-					break
-				}
-			}
+			into[[2]int{min(a, b), max(a, b)}] = v.Value
 		}
-		if got != want {
-			t.Errorf("%s: transformers fed by a const = %d, want %d", bus, got, want)
+		if !maps.Equal(connected, tc.connected) {
+			t.Errorf("%s connected = %v, want %v", tc.bus, connected, tc.connected)
+		}
+		if !maps.Equal(disconnected, tc.disconnected) {
+			t.Errorf("%s unconnected = %v, want %v", tc.bus, disconnected, tc.disconnected)
 		}
 	}
 }

@@ -22,6 +22,8 @@ type Diagram struct {
 	Width  float64 `xml:"width,attr" json:"width"`
 	Height float64 `xml:"height,attr" json:"height"`
 	Source string  `xml:"source,attr,omitempty" json:"source,omitempty"`
+	// Frequency is the power system's frequency, Hz; nil means unknown.
+	Frequency *float64 `xml:"frequency,attr,omitempty" json:"frequency,omitempty"`
 
 	// LastID is the highest auto-assigned integer id this editor has ever
 	// handed out for an Element/Node/Connector/VoltageClass in this diagram
@@ -70,6 +72,9 @@ type Diagram struct {
 	// History lists the diagram's saves, oldest first. The editor's server
 	// appends one entry per save; it never affects rendering.
 	History []Revision `xml:"history>revision" json:"history,omitempty"`
+
+	// SourceParams is the imported case's own data (see SourceParams).
+	SourceParams *SourceParams `xml:"sourceParams,omitempty" json:"sourceParams,omitempty"`
 }
 
 // Revision is one save of a diagram: when it happened and the client IP
@@ -1018,7 +1023,8 @@ type Element struct {
 	// ComponentEdited tells that Precision, Features or ComponentType changed since the provider got them.
 	ComponentEdited bool `xml:"componentEdited,attr,omitempty" json:"componentEdited,omitempty"`
 	// Bindings link the element to SCADA objects, at most one per kind (see ValidateBindings).
-	Bindings []Binding `xml:"bindings>binding,omitempty" json:"bindings,omitempty"`
+	Bindings     []Binding     `xml:"bindings>binding,omitempty" json:"bindings,omitempty"`
+	SourceParams *SourceParams `xml:"sourceParams,omitempty" json:"sourceParams,omitempty"`
 }
 
 // SubstationSector is one sector of a Substation pictogram: Voltage
@@ -1138,6 +1144,8 @@ type TransformerWinding struct {
 	G               *float64 `xml:"g,attr,omitempty" json:"g,omitempty"`
 	B               *float64 `xml:"b,attr,omitempty" json:"b,omitempty"`
 	PhaseAngleClock *int     `xml:"phaseAngleClock,attr,omitempty" json:"phaseAngleClock,omitempty"`
+	// TapRatio is the per-unit ratio on this winding's rated voltage, set on the tapped winding.
+	TapRatio *float64 `xml:"tapRatio,attr,omitempty" json:"tapRatio,omitempty"`
 }
 
 // ConnectorKind names a Connector's real-world wire kind.
@@ -1219,11 +1227,12 @@ type Connector struct {
 	ToMRID   string `xml:"toMrid,attr,omitempty" json:"toMrid,omitempty"`
 
 	// Precision, Features, ComponentType, ComponentEdited and Bindings are as in Element.
-	Precision       int       `xml:"precision,attr,omitempty" json:"precision,omitempty"`
-	Features        string    `xml:"features,attr,omitempty" json:"features,omitempty"`
-	ComponentType   string    `xml:"componentType,attr,omitempty" json:"componentType,omitempty"`
-	ComponentEdited bool      `xml:"componentEdited,attr,omitempty" json:"componentEdited,omitempty"`
-	Bindings        []Binding `xml:"bindings>binding,omitempty" json:"bindings,omitempty"`
+	Precision       int           `xml:"precision,attr,omitempty" json:"precision,omitempty"`
+	Features        string        `xml:"features,attr,omitempty" json:"features,omitempty"`
+	ComponentType   string        `xml:"componentType,attr,omitempty" json:"componentType,omitempty"`
+	ComponentEdited bool          `xml:"componentEdited,attr,omitempty" json:"componentEdited,omitempty"`
+	Bindings        []Binding     `xml:"bindings>binding,omitempty" json:"bindings,omitempty"`
+	SourceParams    *SourceParams `xml:"sourceParams,omitempty" json:"sourceParams,omitempty"`
 }
 
 // Point is one X,Y coordinate in the diagram's own coordinate space.
@@ -1272,19 +1281,21 @@ type Label struct {
 	Rotate float64 `xml:"rotate,attr,omitempty" json:"rotate,omitempty"`
 	// Precision, Features, ComponentType, ComponentEdited and Bindings are as in Element; <bindings> follows the text
 	// (see MarshalXML).
-	Precision       int       `xml:"precision,attr,omitempty" json:"precision,omitempty"`
-	Features        string    `xml:"features,attr,omitempty" json:"features,omitempty"`
-	ComponentType   string    `xml:"componentType,attr,omitempty" json:"componentType,omitempty"`
-	ComponentEdited bool      `xml:"componentEdited,attr,omitempty" json:"componentEdited,omitempty"`
-	Text            string    `xml:",chardata" json:"text"`
-	Bindings        []Binding `xml:"-" json:"bindings,omitempty"`
+	Precision       int           `xml:"precision,attr,omitempty" json:"precision,omitempty"`
+	Features        string        `xml:"features,attr,omitempty" json:"features,omitempty"`
+	ComponentType   string        `xml:"componentType,attr,omitempty" json:"componentType,omitempty"`
+	ComponentEdited bool          `xml:"componentEdited,attr,omitempty" json:"componentEdited,omitempty"`
+	Text            string        `xml:",chardata" json:"text"`
+	Bindings        []Binding     `xml:"-" json:"bindings,omitempty"`
+	SourceParams    *SourceParams `xml:"-" json:"sourceParams,omitempty"`
 }
 
 // labelXML is a label as written: its <bindings> only when it has some, so an unbound label's text is written
 // exactly as it is.
 type labelXML struct {
 	*plainLabel
-	List *bindingList `xml:"bindings,omitempty"`
+	List   *bindingList  `xml:"bindings,omitempty"`
+	Source *SourceParams `xml:"sourceParams,omitempty"`
 }
 
 type plainLabel Label
@@ -1297,9 +1308,9 @@ type bindingList struct {
 // text.
 var labelIndent = regexp.MustCompile(`(\n[ \t]*)+$`)
 
-// MarshalXML writes a label, its bindings after the text.
+// MarshalXML writes a label, its bindings and source parameters after the text.
 func (l Label) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
-	w := labelXML{plainLabel: (*plainLabel)(&l)}
+	w := labelXML{plainLabel: (*plainLabel)(&l), Source: l.SourceParams}
 	if len(l.Bindings) > 0 {
 		w.List = &bindingList{Items: l.Bindings}
 	}
@@ -1313,8 +1324,11 @@ func (l *Label) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
 	if err := d.DecodeElement(&w, &start); err != nil {
 		return err
 	}
-	if w.List != nil && len(w.List.Items) > 0 {
+	if w.List != nil {
 		l.Bindings = w.List.Items
+	}
+	l.SourceParams = w.Source
+	if len(l.Bindings) > 0 || l.SourceParams != nil {
 		l.Text = labelIndent.ReplaceAllString(l.Text, "")
 	}
 	return nil

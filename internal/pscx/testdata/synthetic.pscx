@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<project name="syn" version="5.0.0" Target="EMTDC">
+  <paramlist name="Settings"><param name="time_step" value="50" /></paramlist>
+  <definitions>
+    <Definition classid="UserCmpDefn" name="Main">
+      <schematic classid="UserCanvas">
+        <Wire classid="Bus" x="0" y="180"><vertex x="0" y="0" /><vertex x="180" y="0" />
+          <paramlist><param name="Name" value="Bus1" /><param name="BaseKV" value="0" /></paramlist></Wire>
+        <Wire classid="Bus" x="0" y="360"><vertex x="0" y="0" /><vertex x="180" y="0" />
+          <paramlist><param name="Name" value="Bus2" /><param name="BaseKV" value="10" /></paramlist></Wire>
+        <Wire classid="Bus" x="360" y="360"><vertex x="0" y="0" /><vertex x="180" y="0" />
+          <paramlist><param name="Name" value="Bus3" /><param name="BaseKV" value="10" /></paramlist></Wire>
+        <Wire classid="WireOrthogonal" x="90" y="36"><vertex x="0" y="0" /><vertex x="0" y="144" /></Wire>
+        <Wire classid="TLine" x="36" y="180"><vertex x="0" y="0" /><vertex x="0" y="180" />
+          <User classid="UserCmp" defn="syn:row1" x="0" y="0" orient="0">
+            <paramlist><param name="Name" value="T1_3" /><param name="Length" value="2 [km]" /></paramlist></User></Wire>
+        <User classid="UserCmp" defn="syn:sub" x="126" y="36" orient="0"><paramlist><param name="Name" value="sub" /></paramlist></User>
+        <User classid="UserCmp" defn="master:source_3" x="90" y="432" orient="3"><paramlist><param name="Name" value="G" /></paramlist></User>
+        <Wire classid="WireOrthogonal" x="90" y="360"><vertex x="0" y="0" /><vertex x="0" y="36" /></Wire>
+        <User classid="UserCmp" defn="master:breaker1" x="270" y="270" orient="0"><paramlist><param name="Name" value="BRK" /></paramlist></User>
+        <Sticky x="270" y="36"><paramlist><param name="w" value="10" /></paramlist>a note</Sticky>
+      </schematic>
+    </Definition>
+    <Definition classid="UserCmpDefn" name="sub">
+      <svg><port name="in" x="-36" y="0" mode="Electrical" type="NonRemovable" /></svg>
+      <schematic classid="UserCanvas">
+        <User classid="UserCmp" defn="master:xnode" x="36" y="72" orient="0"><paramlist><param name="Name" value="in" /></paramlist></User>
+        <Wire classid="WireOrthogonal" x="36" y="72"><vertex x="0" y="0" /><vertex x="54" y="0" /></Wire>
+        <User classid="UserCmp" defn="master:fixed_load" x="90" y="90" orient="0">
+          <paramlist><param name="PO" value="1 [MW]" /><param name="QO" value="0.5 [MVAR]" /><param name="VBO" value="5.7735 [kV]" /><param name="NP" value="0" /><param name="NQ" value="0" /></paramlist></User>
+      </schematic>
+    </Definition>
+  </definitions>
+</project>

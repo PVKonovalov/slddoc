@@ -952,7 +952,7 @@ func (r *repairer) joinPortNodes(id int) {
 			first.To, first.Points, first.ToMRID = node.ID, before, ""
 			tail := c
 			tail.ID, tail.Name, tail.From, tail.Points = second, defaultConnectorName(c.Kind, second, c.Name), node.ID, after
-			tail.MRID, tail.FromMRID = "", ""
+			tail.MRID, tail.FromMRID, tail.SourceParams = "", "", nil
 			split = append(split, first, tail)
 			touched[c.ID] = true
 		}
@@ -1209,7 +1209,7 @@ func (r *repairer) mergeNodesOntoPorts() {
 }
 
 // splitWireAt splits wire c at point at on its segment k into two wires meeting on Node nodeID; the first keeps
-// c's id and electrical parameters, the second gets none.
+// c's id, electrical and source parameters, the second gets none.
 func (r *repairer) splitWireAt(c model.Connector, k int, at model.Point, nodeID int) {
 	d := r.d
 	second := r.takeID()
@@ -1222,7 +1222,7 @@ func (r *repairer) splitWireAt(c model.Connector, k int, at model.Point, nodeID 
 	}
 	tail := c
 	tail.ID, tail.Name, tail.From, tail.Electrical = second, defaultConnectorName(c.Kind, second, c.Name), nodeID, nil
-	tail.MRID, tail.FromMRID = "", ""
+	tail.MRID, tail.FromMRID, tail.SourceParams = "", "", nil
 	tail.Points = SimplifyPath(joinPoints([]model.Point{at}, c.Points[k+1:]...))
 	d.Connectors = append(d.Connectors, tail)
 }

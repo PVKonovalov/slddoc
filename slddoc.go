@@ -115,6 +115,10 @@ type (
 	Point              = model.Point
 	Port               = model.Port
 	Revision           = model.Revision
+	SourceParams       = model.SourceParams
+	ParamSet           = model.ParamSet
+	SourceParam        = model.SourceParam
+	SourceText         = model.SourceText
 	SchemeRef          = model.SchemeRef
 	SubstationSector   = model.SubstationSector
 	TableCell          = model.TableCell
@@ -331,3 +335,9 @@ func InferSizeSteps(d *Diagram, terminals map[string][]Point) bool {
 func MostUsedVoltage(d *Diagram) int { return repair.MostUsedVoltage(d) }
 
 func Repair(d *Diagram, terminals map[string][]Point) bool { return repair.Repair(d, terminals) }
+
+// From internal/model: values of Electrical.SourceMode.
+const (
+	SourceAtTerminal      = model.SourceAtTerminal
+	SourceBehindImpedance = model.SourceBehindImpedance
+)

@@ -93,6 +93,9 @@ Child sections always appear in this order when written; each one is optional.
 | `height` | number | yes | Canvas height in diagram units |
 | `source` | string | no | File the diagram was extracted from (e.g. `diagram.svg`); informational |
 | `lastId` | int | no | Id high-water mark (see §2) |
+| `frequency` | number | no | Power system frequency, Hz |
+
+The diagram may also hold one `<sourceParams>` (§4.12).
 
 ### 3.2 `<editor>` (optional)
 
@@ -464,6 +467,28 @@ IEC 81346-2 letter code and its number within the unit per letter code, e.g. `=E
 
 The transformer itself belongs to the unit on its higher-voltage side.
 
+### 4.12 Source parameters — `<sourceParams>`
+
+The complete parameter data an element, connector, label or the diagram was imported from, verbatim, so that nothing
+is lost where the format has no attribute for it. Optional; never affects rendering or topology. A wire split in two
+keeps it on the piece that keeps the id. A set with role `import-decision` records a choice made at import that the
+source does not hold (a PSCAD line end moved to the bus its name gives).
+
+```xml
+<sourceParams source="pscad">
+  <set role="item" defn="master:xfmr-3p2w">
+    <param name="Tmva" value="100.0 [MVA]"></param>
+  </set>
+  <set role="definition" defn="case:T21_22_u">
+    <text name="Computations">REAL  LS_11  = 0.965776068E-08*len</text>
+  </set>
+</sourceParams>
+```
+
+`source` names the tool; each `<set>` is one source component, with its `role` for the item (`item`, `wrapper`,
+`row`, `attached`, ...) and `defn`; `<param>` values are written as in the source, units included; `<text>` is a
+named block of source text. A label's `<sourceParams>` follows its text.
+
 ## 5. Topology
 
 The electrical graph is expressed **only through node ids**:
@@ -603,6 +628,7 @@ larger side.
 | `tapChanger` | bool — regulated winding (only one arrow is drawn; the last wins) |
 | `terminal` | Side of the lead in the local frame: `top`, `bottom`, `left`, `right`; absent = default for the winding count |
 | `ratedU`, `ratedS` | Rated voltage (kV) and power (MVA) |
+| `tapRatio` | Per-unit ratio on this winding's rated voltage, on the tapped winding |
 | `r`, `x` | Series resistance and reactance (Ω) |
 | `g`, `b` | Magnetizing conductance and susceptance (S) |
 | `phaseAngleClock` | Vector group clock number, 0–11 |
@@ -663,14 +689,19 @@ keeps its parameters on each `<winding>` (§6.4) instead.
 | `OverheadLine`, `CableLine` connectors | `length` (km); `r`, `x`, `r0`, `x0` (Ω); `bch`, `gch`, `b0ch`, `g0ch` (S); values for the whole line |
 | `Booster` | `ratedS` (MVA), `ratedU` (kV), `r`, `x` (Ω) |
 | `Generator`, `SynchronousCompensator`, `SynchronousMotor` | `ratedS` (MVA), `ratedU` (kV), `minP`, `maxP` (MW), `minQ`, `maxQ` (Mvar) |
-| `Capacitor`, `CapacitorBank`, `ReactorShunt` | `nomU` (kV), `bPerSection`, `gPerSection` (S), `maximumSections`, `normalSections` (int) |
+| `Capacitor`, `CapacitorBank`, `ReactorShunt` | `nomU` (kV), `bPerSection`, `gPerSection` (S), `maximumSections`, `normalSections` (int), `b0PerSection` (S, zero sequence) |
 | `Reactor`, `ChokeCoil` | `r`, `x` (Ω) |
 | Switching devices and fuses | `ratedCurrent` (A) |
 | `BusBarSection` | `ipMax` (A) |
-| `Load` | `p` (MW), `q` (Mvar) |
+| `Load` | `p` (MW), `q` (Mvar), `nomU` (kV), `pExponent`, `qExponent` (voltage exponents) |
 | `LinkToObject` connectors (as `EnergyConsumer`) | `p` (MW), `q` (Mvar) |
 | `NetworkInfeed` | `minP`, `maxP` (MW), `minQ`, `maxQ` (Mvar) |
 | `StaticVarCompensator` | `capacitiveRating`, `inductiveRating` (Ω), `slope` (kV/Mvar) |
+| Sources (`Generator`, `SynchronousCompensator`, `SynchronousMotor`, `NetworkInfeed`) | `ratedS`, `ratedU`, `sourceMode` (`terminal` / `behindImpedance`: where `uSet`, `uAngle` apply), `uSet` (pu of `ratedU`), `uAngle` (degrees), `targetU` (voltage setpoint, pu), `p`, `q` (MW, Mvar; sign below), `r`, `x`, `r0`, `x0` (internal impedance, Ω at `ratedU`), `ideal` (`true`: no internal impedance) |
+
+**Sign of `p` and `q`.** One convention on every item, CIM's load sign convention: positive is power drawn from the
+network. A load that consumes has positive values; a source that produces has negative ones. Importers convert to it,
+and exporters (CIM, others) convert from it.
 
 When a wire is split, the piece that keeps the original id keeps its
 `<electrical>`; the new piece has none.

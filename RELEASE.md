@@ -2,6 +2,8 @@
 
 Earlier history is in the commit messages and in sld-editor's RELEASE.md.
 
+2026-12-03: Model fields for power-flow data and imported source data: `Diagram.Frequency`, `SourceParams` (`<sourceParams>`, XSLD_FORMAT §4.12) on the diagram, elements, connectors and labels, source fields on `Electrical` (`sourceMode`, `uSet`, `uAngle`, `targetU`, `ideal`), `b0PerSection`, `pExponent`, `qExponent`, `TransformerWinding.TapRatio`; a split wire's new piece gets no source parameters. `PSCADTopology.Taps` reports which constant blocks really drive a transformer's tap input.
+
 2026-12-03: PSCAD case (`.pscx`) reading, first step of the import (sld-editor's `docs/PSCX_FORMAT.md`): new package `internal/pscx`, re-exported (`ParsePSCAD`, `ConnectPSCAD`, `PSCADPortTable`): parser, unit parsing, orient transform, component port table and topology rebuilt from the drawing (buses, wires, signal wires, grounds, meters in series, line modules, coupled PI sections), open ends and line name conflicts. The public IEEE 9/30/39/118 cases are test fixtures.
 
 2026-11-25: `DesignationPlan.Levels` (`LevelMember`): the elements in scope in no unit (no letter code, or no unit found) whose voltage level has a function, with that function, so a caller can place them under their voltage level.
@@ -123,3 +125,6 @@ sld-editor, sld-svg, xsde2svg, rdss-dms, CIM interop tools) and this `RELEASE.md
 2026-10-28: Per-diagram switching-state colors. `Diagram.StateColors` (`<stateColors><state state="0" color="red"/>…`, `DiagramStateColor`) replaces the caller's legend color for each state it lists, in `Render` and `RenderFragments` (`diagramStateLegend`); states it lacks still come from the legend. `SeedStateColors(d, legend)` copies the legend into a diagram that has none. Test: `TestRender_DiagramStateColorsOverrideLegend`.
 
 2026-10-30: Live-state legends for two indicators, for rdss-dms. A FaultPassageIndicator template can use `{fpiStrokeAttr}` (` data-stroke-style="0:c0/,1:c1/,…"`, its ring's stroke per state) and `{fpiFillAttr}` (` data-fill="…"`, its text) built from the FPI legend (`stateColorSet.strokeStyleAttr`), so rdss-dms recolors it from a status point instead of showing the color fixed at save. A PowerflowIndicator's `<text>` carries `data-text="0:→,1:←"` (`powerflowTextLegend`, `powerflowGlyph`'s mapping), so rdss-dms turns the arrow live. The `data-fill` legend is now attribute-escaped. Test: `TestRender_IndicatorLiveStateLegends`. `XSLD_FORMAT.md` element table.
+2026-12-03: `BuildPSCAD`: a PSCAD case as a diagram (layout, equipment, connections, electrical values, all source parameters) with a completeness report.
+2026-12-03: PSCAD import: `AnalysePSCAD`, import answers (unknown components placed, source symbols, bus voltages, following line names with an `import-decision` record, scale, notes), flattening of modules with equipment, and open ends in the report.
+2026-12-03: PSCAD import: the possible R-R//L source type and a flattened module's connection assumption are logged; every assumption of the format notes has a test.
