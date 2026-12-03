@@ -3,6 +3,7 @@ package cim
 import (
 	"container/heap"
 	"math"
+	"slices"
 
 	"github.com/PVKonovalov/slddoc/internal/model"
 	"github.com/PVKonovalov/slddoc/internal/repair"
@@ -147,8 +148,8 @@ func (l *cimLayout) route(from, fromDir, to, toDir model.Point, cn string, self 
 			}
 			pts := make([]model.Point, 0, len(cells)+2)
 			pts = append(pts, from)
-			for i := len(cells) - 1; i >= 0; i-- {
-				pts = append(pts, model.Point{X: float64(cells[i].x) * g, Y: float64(cells[i].y) * g})
+			for _, cell := range slices.Backward(cells) {
+				pts = append(pts, model.Point{X: float64(cell.x) * g, Y: float64(cell.y) * g})
 			}
 			return repair.SimplifyPath(append(pts, to)), true
 		}

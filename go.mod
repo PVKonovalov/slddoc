@@ -1,3 +1,3 @@
 module github.com/PVKonovalov/slddoc
 
-go 1.26.5
+go 1.27
