@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/PVKonovalov/slddoc/internal/model"
 	"github.com/PVKonovalov/slddoc/internal/render"
@@ -315,6 +316,10 @@ func Extract(raw []byte, source string, voltageHints map[string]string) (*model.
 	for i, n := range root.Children {
 		cur = n
 		if consumed[i] {
+			continue
+		}
+		if n.Tag == "title" {
+			d.Title = strings.TrimSpace(n.Text)
 			continue
 		}
 		if n.Tag == "metadata" {

@@ -22,6 +22,8 @@ type Diagram struct {
 	Width  float64 `xml:"width,attr" json:"width"`
 	Height float64 `xml:"height,attr" json:"height"`
 	Source string  `xml:"source,attr,omitempty" json:"source,omitempty"`
+	// Title is the page title, written as the saved SVG's <title>.
+	Title string `xml:"title,attr,omitempty" json:"title,omitempty"`
 	// Frequency is the power system's frequency, Hz; nil means unknown.
 	Frequency *float64 `xml:"frequency,attr,omitempty" json:"frequency,omitempty"`
 

@@ -92,6 +92,7 @@ Child sections always appear in this order when written; each one is optional.
 | `width` | number | yes | Canvas width in diagram units |
 | `height` | number | yes | Canvas height in diagram units |
 | `source` | string | no | File the diagram was extracted from (e.g. `diagram.svg`); informational |
+| `title` | string | no | Page title; a saved SVG carries it as its top-level `<title>`, and extraction reads it from there |
 | `lastId` | int | no | Id high-water mark (see §2) |
 | `frequency` | number | no | Power system frequency, Hz |
 

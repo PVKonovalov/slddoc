@@ -921,6 +921,10 @@ func Render(d *model.Diagram, lib *SymbolLibrary, w io.Writer, mode RenderMode, 
 	fmt.Fprintf(w, "<?xml version=\"1.0\"?>\n<svg width=\"%s\" height=\"%s\" style=\"stroke-width: 0px; background-color: %s;\" xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\">\n",
 		model.FmtNum(d.Width), model.FmtNum(d.Height), esc(background))
 
+	// Not on the canvas, where it would be a tooltip over the whole drawing.
+	if mode == Static && d.Title != "" {
+		fmt.Fprintf(w, "<title>%s</title>\n", textEscaper.Replace(d.Title))
+	}
 	io.WriteString(w, writeLayerMetadata(d))
 
 	var missing []string

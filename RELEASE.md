@@ -2,6 +2,8 @@
 
 Earlier history is in the commit messages and in sld-editor's RELEASE.md.
 
+2026-12-05: Page title: `Diagram.Title` (`title` attribute of `<diagram>`), read by extraction from the SVG's top-level `<title>` (xsde2svg 1.4.31) and written there by a static render; the canvas render leaves it out.
+
 2026-12-03: Model fields for power-flow data and imported source data: `Diagram.Frequency`, `SourceParams` (`<sourceParams>`, XSLD_FORMAT §4.12) on the diagram, elements, connectors and labels, source fields on `Electrical` (`sourceMode`, `uSet`, `uAngle`, `targetU`, `ideal`), `b0PerSection`, `pExponent`, `qExponent`, `TransformerWinding.TapRatio`; a split wire's new piece gets no source parameters. `PSCADTopology.Taps` reports which constant blocks really drive a transformer's tap input.
 
 2026-12-03: PSCAD case (`.pscx`) reading, first step of the import (sld-editor's `docs/PSCX_FORMAT.md`): new package `internal/pscx`, re-exported (`ParsePSCAD`, `ConnectPSCAD`, `PSCADPortTable`): parser, unit parsing, orient transform, component port table and topology rebuilt from the drawing (buses, wires, signal wires, grounds, meters in series, line modules, coupled PI sections), open ends and line name conflicts. The public IEEE 9/30/39/118 cases are test fixtures.
