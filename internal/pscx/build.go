@@ -794,7 +794,8 @@ func (b *builder) warnTopology() {
 func addSet(sp *model.SourceParams, role, defn string, params Params) {
 	set := model.ParamSet{Role: role, Defn: defn}
 	for _, p := range params {
-		set.Params = append(set.Params, model.SourceParam{Name: p.Name, Value: p.Value})
+		value, unit := model.SplitUnit(p.Value)
+		set.Params = append(set.Params, model.SourceParam{Name: p.Name, Value: value, Unit: unit})
 	}
 	sp.Sets = append(sp.Sets, set)
 }

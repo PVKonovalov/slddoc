@@ -10,7 +10,7 @@ func TestSourceParamsAndSourceFieldsRoundTrip(t *testing.T) {
 	v := 60.0
 	ratio, uset := 1.025, 1.0475000000000001
 	params := &SourceParams{Source: "pscad", Sets: []ParamSet{
-		{Role: "item", Defn: "master:x", Params: []SourceParam{{Name: "R", Value: ".6861e-7 [pu/m]"}, {Name: "Empty", Value: ""}}},
+		{Role: "item", Defn: "master:x", Params: []SourceParam{{Name: "R", Value: ".6861e-7", Unit: "pu/m"}, {Name: "Empty", Value: ""}}},
 		{Role: "definition", Texts: []SourceText{{Name: "Computations", Text: "REAL  A = 1*len\r\nREAL <B> & \"C\"\n "}}},
 	}}
 	d := &Diagram{
@@ -41,5 +41,25 @@ func TestSourceParamsAndSourceFieldsRoundTrip(t *testing.T) {
 	if !reflect.DeepEqual(got.Elements[0].Electrical, d.Elements[0].Electrical) ||
 		*got.Elements[1].Windings[0].TapRatio != ratio || *got.Frequency != v {
 		t.Errorf("fields lost: %+v", got.Elements)
+	}
+}
+
+func TestSplitUnit(t *testing.T) {
+	for in, want := range map[string][2]string{
+		"100.0 [MVA]": {"100.0", "MVA"},
+		"1e-6 [pu/m]": {"1e-6", "pu/m"},
+		"5 [%]":       {"5", "%"},
+		"50":          {"50", ""},
+		"":            {"", ""},
+		"2*x [km]":    {"2*x [km]", ""},
+		"Bus [1]":     {"Bus [1]", ""},
+		"[kV]":        {"[kV]", ""},
+		"10 []":       {"10 []", ""},
+		"10 [kV":      {"10 [kV", ""},
+		"NaN [kV]":    {"NaN [kV]", ""},
+	} {
+		if v, u := SplitUnit(in); v != want[0] || u != want[1] {
+			t.Errorf("SplitUnit(%q) = %q, %q; want %q, %q", in, v, u, want[0], want[1])
+		}
 	}
 }

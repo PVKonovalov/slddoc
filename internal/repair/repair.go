@@ -76,6 +76,7 @@ func repairPass(d *model.Diagram, terminals map[string][]model.Point) {
 	r.mergeNodesOntoPorts()
 	r.tapWiresThroughJunctions()
 	r.tapWireNodesOntoWires()
+	r.removeBusStubs()
 	r.dropUnusedNodes()
 }
 
@@ -1402,6 +1403,63 @@ func (g *wireGrid) add(i int, pts []model.Point) {
 // near returns, in ascending order, the indices of the wires whose box may contain p.
 func (g *wireGrid) near(p model.Point) []int {
 	return g.cells[[2]int{wireGridKey(p.X), wireGridKey(p.Y)}]
+}
+
+// removeBusStubs removes the BusWork wires that only repeat a stretch of a busbar: every point on the busbar's line,
+// both ends on ports of that busbar, and one end's Node used by nothing but that port and the wire (a stub left by
+// moving a feeder's wire). The busbar conducts along its whole length, so the wire adds no connection; dropUnusedNodes
+// then drops the stub end's port and Node. Keep in step with diagramOps.removeBusStubs.
+func (r *repairer) removeBusStubs() {
+	d := r.d
+	for {
+		uses := map[int]int{}
+		for _, e := range d.Elements {
+			for _, p := range e.Ports {
+				uses[p.Node]++
+			}
+		}
+		for _, c := range d.Connectors {
+			uses[c.From]++
+			uses[c.To]++
+		}
+		found := -1
+		for i, c := range d.Connectors {
+			if c.Kind == model.KindBusWork && c.From != c.To && len(c.Points) >= 2 &&
+				(uses[c.From] == 2 || uses[c.To] == 2) && r.alongOwnBusbar(c) {
+				found = i
+				break
+			}
+		}
+		if found < 0 {
+			return
+		}
+		d.Connectors = append(d.Connectors[:found:found], d.Connectors[found+1:]...)
+		r.dropUnusedNodes()
+	}
+}
+
+// alongOwnBusbar reports whether wire c has both ends on ports of one busbar and every point on that busbar's line.
+func (r *repairer) alongOwnBusbar(c model.Connector) bool {
+	for _, bus := range r.d.Elements {
+		if bus.Class != model.ClassBusBarSection || len(bus.Points) < 2 {
+			continue
+		}
+		from, to := false, false
+		for _, p := range bus.Ports {
+			from, to = from || p.Node == c.From, to || p.Node == c.To
+		}
+		if !from || !to {
+			continue
+		}
+		on := true
+		for _, p := range c.Points {
+			on = on && segmentWith(bus.Points, p) >= 0
+		}
+		if on {
+			return true
+		}
+	}
+	return false
 }
 
 // dropUnusedNodes drops a busbar's ports whose Node nothing else uses (renumbering the rest) and every Node nothing

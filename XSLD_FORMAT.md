@@ -478,7 +478,7 @@ source does not hold (a PSCAD line end moved to the bus its name gives).
 ```xml
 <sourceParams source="pscad">
   <set role="item" defn="master:xfmr-3p2w">
-    <param name="Tmva" value="100.0 [MVA]"></param>
+    <param name="Tmva" value="100.0" unit="MVA"></param>
   </set>
   <set role="definition" defn="case:T21_22_u">
     <text name="Computations">REAL  LS_11  = 0.965776068E-08*len</text>
@@ -487,8 +487,10 @@ source does not hold (a PSCAD line end moved to the bus its name gives).
 ```
 
 `source` names the tool; each `<set>` is one source component, with its `role` for the item (`item`, `wrapper`,
-`row`, `attached`, ...) and `defn`; `<param>` values are written as in the source, units included; `<text>` is a
-named block of source text. A label's `<sourceParams>` follows its text.
+`row`, `attached`, ...) and `defn`; `<param>` carries its value as in the source, and a plain number's unit apart in
+the optional `unit` (`value="100.0" unit="MVA"`; PSCAD's `100.0 [MVA]`). A value that is no plain number (an
+expression, a variable, text) stays whole in `value` with no `unit`. Files written before `unit` existed keep the unit
+inside `value`. `<text>` is a named block of source text. A label's `<sourceParams>` follows its text.
 
 ## 5. Topology
 

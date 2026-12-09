@@ -94,7 +94,8 @@ func TestNothingLost(t *testing.T) {
 		want := map[model.SourceParam]int{}
 		need := func(params Params) {
 			for _, p := range params {
-				want[model.SourceParam{Name: p.Name, Value: p.Value}]++
+				value, unit := model.SplitUnit(p.Value)
+				want[model.SourceParam{Name: p.Name, Value: value, Unit: unit}]++
 			}
 		}
 		need(c.Settings)
@@ -117,7 +118,7 @@ func TestNothingLost(t *testing.T) {
 		}
 		for p, n := range want {
 			if have[p] < n {
-				t.Errorf("%s: %s=%q kept %d of %d times", tc.bus, p.Name, p.Value, have[p], n)
+				t.Errorf("%s: %s=%q [%s] kept %d of %d times", tc.bus, p.Name, p.Value, p.Unit, have[p], n)
 				break
 			}
 		}

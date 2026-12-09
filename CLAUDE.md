@@ -7,8 +7,9 @@ History lives in RELEASE.md.
 ## Common requirements
 
 - Before implementing anything, always first briefly describe what you'll be doing and ask for my consent.
-- After implementation, write down in RELEASE.md file what was implemented in the format "Date: Implementation
-  Description" (and in the consuming repo's RELEASE.md when the change is made for it, e.g. sld-editor's)
+- After implementation, write down in RELEASE.md file what was implemented in the md list format "- Date: short
+  Description (100 characters)"(and in the consuming repo's RELEASE.md when the change is made for it, e.g.
+  sld-editor's)
 - Use Go 1.27
 - Don't use a lot of code comments. For function describe arguments and results. The best comments is a code.
 - use go fix ./...
@@ -26,13 +27,13 @@ export/import with automatic layout.
 All under `~/repo/PVKonovalov/`; consumers build against this checkout via a `go.mod` `replace` (`../slddoc` or
 `../../slddoc`), not a tagged release, so **a change here is live in every consumer at once — build and test them too.**
 
-| Repo | Relationship |
-|---|---|
-| `sld-editor` | Main consumer (`backend/go.mod` replace). Owns this library's extensions (JSON tags, `Editor` settings, label id/color/font, `RenderMode.Interactive`, `History`, CIM). Its `frontend/src/lib/diagramOps.ts` fixed-ports/topology functions are what `Repair` ports **rule for rule — keep the two in step**. Its RELEASE.md describes most changes made here. |
-| `sld-svg` | Consumer (`go.mod` replace) and owner of `Extract`'s behavior; the reference for corpus-faithful output (`svg-sld` CLI). |
-| `EMA/xsde2svg` | Produces the SVGs `Extract` reads; `RenderMode.Static` must stay faithful to its output. |
-| `OrxaGridMicroservices/rdss-dms` | Final consumer of rendered SVGs (via sld-editor). Its `assets/sld/*.svg` are the real xsde2svg corpus to verify extraction/rendering against. |
-| SOPTIM `CIMDiagramLayoutEditor`, PowSyBl | CIM interop checks (sld-editor's `docs/CIM_INTEROP.md`, `tools/cim-tools`). |
+| Repo                                     | Relationship                                                                                                                                                                                                                                                                                                                                                   |
+|------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `sld-editor`                             | Main consumer (`backend/go.mod` replace). Owns this library's extensions (JSON tags, `Editor` settings, label id/color/font, `RenderMode.Interactive`, `History`, CIM). Its `frontend/src/lib/diagramOps.ts` fixed-ports/topology functions are what `Repair` ports **rule for rule — keep the two in step**. Its RELEASE.md describes most changes made here. |
+| `sld-svg`                                | Consumer (`go.mod` replace) and owner of `Extract`'s behavior; the reference for corpus-faithful output (`svg-sld` CLI).                                                                                                                                                                                                                                       |
+| `EMA/xsde2svg`                           | Produces the SVGs `Extract` reads; `RenderMode.Static` must stay faithful to its output.                                                                                                                                                                                                                                                                       |
+| `OrxaGridMicroservices/rdss-dms`         | Final consumer of rendered SVGs (via sld-editor). Its `assets/sld/*.svg` are the real xsde2svg corpus to verify extraction/rendering against.                                                                                                                                                                                                                  |
+| SOPTIM `CIMDiagramLayoutEditor`, PowSyBl | CIM interop checks (sld-editor's `docs/CIM_INTEROP.md`, `tools/cim-tools`).                                                                                                                                                                                                                                                                                    |
 
 ## Commands
 

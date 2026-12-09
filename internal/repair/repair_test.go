@@ -178,3 +178,32 @@ func TestEnsureIDs_Functions(t *testing.T) {
 		t.Errorf("a free function id should be kept: %+v, lastId %d", d.Functions, d.LastID)
 	}
 }
+
+func TestRepair_RemovesBusStub(t *testing.T) {
+	d := &model.Diagram{
+		LastID: 20,
+		Nodes:  []model.Node{{ID: 2, X: 50, Y: 10}, {ID: 3, X: 52.5, Y: 10}, {ID: 4, X: 90, Y: 10}, {ID: 5, X: 50, Y: 30}},
+		Elements: []model.Element{
+			{ID: 1, Class: model.ClassBusBarSection, X: 50, Y: 10, Points: []model.Point{{X: 0, Y: 10}, {X: 100, Y: 10}},
+				Ports: []model.Port{{Name: "1", Node: 2}, {Name: "2", Node: 3}, {Name: "3", Node: 4}}},
+		},
+		Connectors: []model.Connector{
+			{ID: 6, Kind: model.KindBusWork, From: 2, To: 3, Points: []model.Point{{X: 50, Y: 10}, {X: 52.5, Y: 10}}},
+			{ID: 7, Kind: model.KindBusWork, From: 2, To: 5, Points: []model.Point{{X: 50, Y: 10}, {X: 50, Y: 30}}},
+			{ID: 8, Kind: model.KindBusWork, From: 4, To: 5, Points: []model.Point{{X: 90, Y: 10}, {X: 90, Y: 30}, {X: 50, Y: 30}}},
+		},
+	}
+	Repair(d, repairTerminals)
+	for _, c := range d.Connectors {
+		if c.ID == 6 {
+			t.Fatalf("the stub along the busbar should go: %+v", d.Connectors)
+		}
+	}
+	if len(d.Connectors) != 2 || len(d.Nodes) != 3 || len(d.Elements[0].Ports) != 2 {
+		t.Errorf("connectors = %+v, nodes = %+v, ports = %+v: want the feeders kept and the stub's port and node gone",
+			d.Connectors, d.Nodes, d.Elements[0].Ports)
+	}
+	if Repair(d, repairTerminals) {
+		t.Error("a second Repair should change nothing")
+	}
+}
