@@ -218,7 +218,7 @@ decorative shape (rectangle, line, table, ...).
 | `scale` | int | no | xsde2svg size step: the symbol template is drawn √2^`scale` times its library size about the anchor, stroke width unchanged; a terminal (tx,ty) sits at (int(tx·√2^s), int(ty·√2^s)). Only for template-drawn classes and a power transformer (`UsesSizeStep`); 0 = library size. Extract reads it from xsde2svg's `data-scale` (since 1.4.28), else sets it for lead shapes (from the drawn body) and a power transformer (from its circle radius, Scale(s, 22)); the range is −2…5; for the rest the editor infers it on SVG import from where the ports sit |
 | `span` | number | no | Lead shapes only (breakers 41, load-break switch 42, disconnectors 71/162, 163, 164, 166, fuse 203, 399 — `HasLeads`): distance between the two terminals in diagram units. The leads are drawn out to ±`span`/2 along the local y axis; the body keeps its size step. 0 = the library's spacing at that step. Extract reads it from the two port points |
 | `cim` | string | no | The CIM class the element exports as, when its class allows more than one (see §7.1); absent = the default |
-| `mrid` | string | no | The `IdentifiedObject.mRID` of the CIM equipment it was imported from (see §4.9) |
+| `mrid` | string | no | The item's identity: the `IdentifiedObject.mRID` of the CIM equipment it was imported from, else a UUID v7 the editor assigned (see §4.9) |
 | `function` | id → `function` | no | The functional unit it belongs to (0 = none, see §4.11) |
 
 **Children**
@@ -260,7 +260,7 @@ A drawn wire: a polyline whose two ends are nodes.
 | `dashed` | bool | no | Draw dashed |
 | `lineStyle` | enum | no | `CableLine` only: `solid`, `dashed` (default), `dashDot`, `dotted` |
 | `cim` | string | no | `LinkToObject` only: the CIM class it exports as, `EnergyConsumer` (default, absent) or `EnergySource` |
-| `mrid`, `fromMrid`, `toMrid` | string | no | `OverheadLine`/`CableLine`/`LinkToObject`: the CIM equipment it was imported from, and its Terminals at `from` and `to` (see §4.9) |
+| `mrid`, `fromMrid`, `toMrid` | string | no | `BusWork`/`OverheadLine`/`CableLine`/`LinkToObject`: `mrid` is the item's identity (see element); `fromMrid`/`toMrid` are the CIM Terminals it was imported from, at `from` and `to` (see §4.9) |
 | `from` | id → `node` | yes | Node at the first point |
 | `to` | id → `node` | yes | Node at the last point |
 
@@ -384,9 +384,19 @@ the export notes it (`mrid`). A ConnectivityNode takes the mRID its Nodes keep w
 them (Nodes added since keep none); joined ones keep several and get a derived one. Containers, base voltages and
 everything else the export derives get derived mRIDs.
 
-Items drawn in the editor have no `mrid`. Copying (paste, duplicate, a custom element, "Save as custom element")
-drops it, and splitting a line leaves the equipment and its `from` Terminal with the first piece and its `to`
-Terminal with the second.
+The editor gives every item that is equipment its own `mrid`, a lower-case UUID version 7: an element with terminals
+or windings, each transformer `<winding>`, and a connector of kind `BusWork`, `OverheadLine`, `CableLine` or
+`LinkToObject`. Nodes, ports, labels, digital devices and bar instruments get none. An item gets it when it is
+created (placed, drawn, pasted, duplicated, inserted as a custom element, split off a wire); a diagram opened or
+imported without them has them filled in (slddoc `EnsureMRIDs`). An `mrid` already present, a UUID or not, is never
+replaced; of two items of a diagram holding the same one, the later gets a new one (`DuplicateMRIDs` lists them).
+The same equipment on two diagrams is recognised by the same `mrid`.
+
+Copying (paste, duplicate, a custom element, "Save as custom element") drops the source's `mrid`, so the copy gets a
+new one; a whole diagram copied to a new one (`RenewMRIDs`) gets new ones throughout and loses the CIM identities of
+its nodes, ports and line Terminals. Splitting a line: the piece that keeps the id keeps `mrid` and `fromMrid` and
+loses `toMrid`; the new piece gets a new `mrid` and the old `toMrid`, and no `fromMrid`. Ports and Terminals get no
+mRID of their own from the editor.
 
 ### 4.10 SCADA bindings — `<bindings>`, `<scheme>`, `<object>`
 

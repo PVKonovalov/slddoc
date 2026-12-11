@@ -519,3 +519,31 @@ func TestCIMInferredVoltage(t *testing.T) {
 		t.Errorf("one note per inferred base voltage: %v", notes)
 	}
 }
+
+// TestCIMExportUsesAssignedMRIDs: an item drawn in the editor has no mRID, so the export derives one; once
+// EnsureMRIDs has given it one, the export writes that mRID.
+func TestCIMExportUsesAssignedMRIDs(t *testing.T) {
+	d := &model.Diagram{
+		LastID:         10,
+		VoltageClasses: []model.VoltageClass{{ID: 1, Name: "110"}},
+		Nodes:          []model.Node{{ID: 2, X: 0, Y: 0}, {ID: 3, X: 0, Y: 40}},
+		Elements: []model.Element{{ID: 4, Class: model.ClassBreaker, Shape: "41", Name: "Q1", Voltage: 1,
+			Ports: []model.Port{{Name: "1", Node: 2}, {Name: "2", Node: 3}}}},
+	}
+	opt := testExport(CIMOptions{Name: "t", Created: time.Unix(0, 0)})
+	before := string(ExportCIM(d, opt).EQ)
+	if !model.EnsureMRIDs(d) {
+		t.Fatal("EnsureMRIDs changed nothing")
+	}
+	mrid := d.Elements[0].MRID
+	after := string(ExportCIM(d, opt).EQ)
+	if strings.Contains(before, mrid) {
+		t.Error("the derived mRID must differ from the assigned one")
+	}
+	if !strings.Contains(after, `rdf:ID="_`+mrid+`"`) || !strings.Contains(after, "<cim:IdentifiedObject.mRID>"+mrid+"<") {
+		t.Errorf("export lacks the assigned mRID %q", mrid)
+	}
+	if again := string(ExportCIM(d, opt).EQ); again != after {
+		t.Error("the export of a diagram with mRIDs must be stable")
+	}
+}

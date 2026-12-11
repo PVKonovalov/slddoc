@@ -1010,7 +1010,7 @@ type Element struct {
 	// empty means the default.
 	CIM string `xml:"cim,attr,omitempty" json:"cim,omitempty"`
 	// MRID is the IdentifiedObject.mRID of the CIM equipment it was imported from, kept so a CIM export gives it
-	// the same identity; empty for items drawn here (or copied), which get one derived from the diagram.
+	// the same identity, else a UUID v7 the editor assigns (EnsureMRIDs); empty on equipment without terminals.
 	MRID string `xml:"mrid,attr,omitempty" json:"mrid,omitempty"`
 	// Function references the Function (unit) the element belongs to; 0: none.
 	Function int `xml:"function,attr,omitempty" json:"function,omitempty"`

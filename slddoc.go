@@ -92,6 +92,8 @@ type (
 	BindingKind        = model.BindingKind
 	BindingStatus      = model.BindingStatus
 	DeletedBinding     = model.DeletedBinding
+	MRIDGroup          = model.MRIDGroup
+	MRIDItem           = model.MRIDItem
 	Class              = model.Class
 	Connector          = model.Connector
 	ConnectorKind      = model.ConnectorKind
@@ -327,6 +329,21 @@ var (
 func DropDefaultHaloColors(e *Element, halos LineHalos) { model.DropDefaultHaloColors(e, halos) }
 
 func EnsureIDs(d *Diagram) bool { return repair.EnsureIDs(d) }
+
+// EnsureMRIDs gives every equipment item, winding and equipment connector without an mRID a new UUID v7, and a new
+// one to each later holder of an mRID another item holds; it reports whether anything changed.
+func EnsureMRIDs(d *Diagram) bool { return model.EnsureMRIDs(d) }
+
+// DuplicateMRIDs lists the mRIDs several items hold; call it before EnsureMRIDs, then FillNewMRIDs after it.
+func DuplicateMRIDs(d *Diagram) []MRIDGroup { return model.DuplicateMRIDs(d) }
+
+func FillNewMRIDs(d *Diagram, groups []MRIDGroup) { model.FillNewMRIDs(d, groups) }
+
+// RenewMRIDs gives every equipment item of a diagram copied to a new one a new mRID and drops its CIM identities.
+func RenewMRIDs(d *Diagram) { model.RenewMRIDs(d) }
+
+// NewMRID returns a new identity, a lower-case UUID v7.
+func NewMRID() string { return model.NewMRID() }
 
 func InferSizeSteps(d *Diagram, terminals map[string][]Point) bool {
 	return repair.InferSizeSteps(d, terminals)
