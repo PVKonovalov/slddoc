@@ -52,7 +52,7 @@ func (x *designator) decisions(in func(int) bool) []Decision {
 	var out []Decision
 	group := 0
 	for _, p := range x.parts {
-		if len(p.ends) < 2 {
+		if len(p.ends) < 2 || p.unit != nil && p.unit.isolated {
 			continue
 		}
 		group++

@@ -159,3 +159,13 @@ func TestDesignate_RenumberKeepsPinned(t *testing.T) {
 		t.Error("a pinned connection is never dropped")
 	}
 }
+
+func TestDecisions_NotForPartsReachingNoBusbar(t *testing.T) {
+	b, _ := substation()
+	n := b.chain(b.node(900, 100), 900, 100, 1, "162", "41")
+	b.line(n, 1)
+	b.element("330001", 900, 260, 1, n)
+	if p := Designate(b.d, testOptions); len(p.Decisions) != 0 {
+		t.Errorf("a piece joined to no busbar is a repair matter, not a decision: %+v", p.Decisions)
+	}
+}
