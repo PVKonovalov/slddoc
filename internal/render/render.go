@@ -3050,7 +3050,10 @@ func writePowerTransformer(w io.Writer, e model.Element, voltageColor map[int]st
 	var body bytes.Buffer
 	w = &body
 
-	for i := range count {
+	// Windings are drawn by slot (model.WindingSlots), so putting them in end order doesn't change the picture.
+	atSlot := model.WindingAtSlot(model.WindingSlots(e))
+	for slot := range count {
+		i := atSlot[slot]
 		var winding model.TransformerWinding
 		if i < len(e.Windings) {
 			winding = e.Windings[i]
@@ -3059,10 +3062,10 @@ func writePowerTransformer(w io.Writer, e model.Element, voltageColor map[int]st
 		if color == "" {
 			color = fallbackColor
 		}
-		cx, cy := TransformerWindingOffset(count, i)
+		cx, cy := TransformerWindingOffset(count, slot)
 		dir := winding.Terminal
 		if dir == "" {
-			dir = DefaultTerminal(count, i)
+			dir = DefaultTerminal(count, slot)
 		}
 
 		fmt.Fprintf(w, "<circle cx=\"%s\" cy=\"%s\" r=\"%d\" style=\"fill:none;stroke:%s;stroke-width:2\" data-voltage=\"%s\" />\n",
@@ -3094,16 +3097,17 @@ func writePowerTransformer(w io.Writer, e model.Element, voltageColor map[int]st
 		} else {
 			w.Write(glyph.Bytes())
 		}
-		if e.Autotransformer && i == 0 {
+		if e.Autotransformer && slot == 0 {
 			_, _ = writeAutotransformerTap(w, cx, cy, color)
 		}
 	}
 
 	regulatedColor := ""
 	regulated := 0
-	for i := 0; i < count && i < len(e.Windings); i++ {
-		if e.Windings[i].TapChanger {
-			regulated = i
+	for slot := range count {
+		i := atSlot[slot]
+		if i < len(e.Windings) && e.Windings[i].TapChanger {
+			regulated = slot
 			regulatedColor = voltageColor[e.Windings[i].Voltage]
 			if regulatedColor == "" {
 				regulatedColor = fallbackColor

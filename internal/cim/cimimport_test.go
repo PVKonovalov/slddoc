@@ -547,3 +547,27 @@ func TestCIMExportUsesAssignedMRIDs(t *testing.T) {
 		t.Error("the export of a diagram with mRIDs must be stable")
 	}
 }
+
+// TestCIMTransformerEndsFollowEndNumber: the windings are in the order of the end numbers, which CIM says has nothing
+// to do with the terminals (or the order in the file); a source that numbers ends by terminal keeps its numbers.
+func TestCIMTransformerEndsFollowEndNumber(t *testing.T) {
+	eq := `<cim:PowerTransformer rdf:ID="tr"/>
+<cim:PowerTransformerEnd rdf:ID="lv"><cim:PowerTransformerEnd.PowerTransformer rdf:resource="#tr"/><cim:TransformerEnd.endNumber>2</cim:TransformerEnd.endNumber><cim:PowerTransformerEnd.ratedU>10</cim:PowerTransformerEnd.ratedU></cim:PowerTransformerEnd>
+<cim:PowerTransformerEnd rdf:ID="hv"><cim:PowerTransformerEnd.PowerTransformer rdf:resource="#tr"/><cim:TransformerEnd.endNumber>1</cim:TransformerEnd.endNumber><cim:PowerTransformerEnd.ratedU>110</cim:PowerTransformerEnd.ratedU></cim:PowerTransformerEnd>
+<cim:PowerTransformerEnd rdf:ID="mv"><cim:PowerTransformerEnd.PowerTransformer rdf:resource="#tr"/><cim:TransformerEnd.endNumber>3</cim:TransformerEnd.endNumber><cim:PowerTransformerEnd.ratedU>35</cim:PowerTransformerEnd.ratedU></cim:PowerTransformerEnd>`
+	objs, err := parseCIM([][]byte{cimDoc(eq)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	im := &cimImporter{objs: objs, byClass: map[string][]*cimObject{}}
+	for _, o := range objs {
+		im.byClass[o.class] = append(im.byClass[o.class], o)
+	}
+	var ids []string
+	for _, end := range im.transformerEnds(objs["tr"]) {
+		ids = append(ids, end.id)
+	}
+	if !slices.Equal(ids, []string{"hv", "lv", "mv"}) {
+		t.Errorf("ends in the order %v, want by end number: hv lv mv", ids)
+	}
+}

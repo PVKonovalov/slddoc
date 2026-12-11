@@ -11,6 +11,7 @@ import (
 	"github.com/PVKonovalov/slddoc/internal/model"
 	"github.com/PVKonovalov/slddoc/internal/render"
 	"github.com/PVKonovalov/slddoc/internal/repair"
+	"github.com/PVKonovalov/slddoc/internal/windingorder"
 )
 
 // From internal/cim.
@@ -96,6 +97,9 @@ type (
 	DuplicateItem      = model.DuplicateItem
 	HeldMRID           = model.HeldMRID
 	NameItem           = model.NameItem
+	WindingOrderReport = windingorder.Report
+	WindingOrderIssue  = windingorder.Issue
+	WindingVoltage     = windingorder.WindingVoltage
 	NameConflict       = model.NameConflict
 	MixedName          = model.MixedName
 	NameReport         = model.NameReport
@@ -389,3 +393,11 @@ func LookalikeTable() map[rune]rune { return model.LookalikeTable() }
 // ToLatin and ToCyrillic rewrite a name in one alphabet; ok is false when a letter has no lookalike.
 func ToLatin(name string) (string, bool)    { return model.ToLatin(name) }
 func ToCyrillic(name string) (string, bool) { return model.ToCyrillic(name) }
+
+// CheckWindingOrder lists the transformers whose windings are not in descending voltage (end 1 the highest) and those
+// whose voltages are not all known; see windingorder.Check.
+func CheckWindingOrder(d *Diagram) WindingOrderReport { return windingorder.Check(d) }
+
+// ReorderWindings puts the windings of the transformers in ids (empty: all misordered ones) in descending voltage,
+// moving only data (each winding keeps its drawing Slot) and returns the number changed; see windingorder.Reorder.
+func ReorderWindings(d *Diagram, ids []int) int { return windingorder.Reorder(d, ids) }

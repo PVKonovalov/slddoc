@@ -442,9 +442,11 @@ func TestNodeVoltages(t *testing.T) {
 	}
 }
 
-// An off-nominal winding keeps its own rated voltage: the difference from its node's is the transformer's ratio.
+// An off-nominal winding keeps its own rated voltage: the difference from its node's is the transformer's ratio. The
+// windings are in CIM's end order, so the 345 kV one is end 1 although PSCAD's winding 1 is the 138 kV side, with the
+// drawing and the wires unchanged (the windings keep their slots) and the report's field paths following the swap.
 func TestOffNominalWinding(t *testing.T) {
-	_, d := build(t, "118")
+	res, d := build(t, "118")
 	i := slices.IndexFunc(d.Elements, func(e model.Element) bool { return e.Name == "TF_5_8_1" })
 	if i < 0 {
 		t.Fatal("no transformer TF_5_8_1")
@@ -454,7 +456,28 @@ func TestOffNominalWinding(t *testing.T) {
 	for _, vc := range d.VoltageClasses {
 		class[vc.ID] = vc.Name
 	}
-	if *w[0].RatedU != 142.14 || class[w[0].Voltage] != "138 kV" || *w[1].RatedU != 345 || class[w[1].Voltage] != "345 kV" {
+	if *w[0].RatedU != 345 || class[w[0].Voltage] != "345 kV" || *w[1].RatedU != 142.14 || class[w[1].Voltage] != "138 kV" {
 		t.Errorf("windings: %v kV on %s, %v kV on %s", *w[0].RatedU, class[w[0].Voltage], *w[1].RatedU, class[w[1].Voltage])
+	}
+	if w[0].Slot != 2 || w[1].Slot != 1 {
+		t.Errorf("slots = %d %d, want 2 1: the 345 kV winding is still drawn where PSCAD's winding 2 was", w[0].Slot, w[1].Slot)
+	}
+	for _, it := range res.Report.Items {
+		if it.Name != "TF_5_8_1" {
+			continue
+		}
+		for _, m := range it.Mapped {
+			if m.Param == "V1" && m.Field != "windings[1].ratedU" || m.Param == "V2" && m.Field != "windings[0].ratedU" {
+				t.Errorf("%s went into %s", m.Param, m.Field)
+			}
+		}
+	}
+	for _, e := range d.Elements {
+		if e.Class != model.ClassPowerTransformer || len(e.Windings) < 2 || e.Windings[0].RatedU == nil || e.Windings[1].RatedU == nil {
+			continue
+		}
+		if *e.Windings[0].RatedU < *e.Windings[1].RatedU {
+			t.Errorf("%s: end 1 is %v kV and end 2 %v kV", e.Name, *e.Windings[0].RatedU, *e.Windings[1].RatedU)
+		}
 	}
 }

@@ -374,7 +374,7 @@ deliberate change of an item's identity from a new item.
 | `<mridChange>` attribute | Type | Req. | Meaning |
 |---|---|---|---|
 | `item` | int | yes | The `id` of the element or connector whose `mrid` changed |
-| `winding` | int | no | For a transformer winding: its zero-based position among the element's `<winding>`s; `item` is then the element |
+| `winding` | int | no | For a transformer winding: its 1-based end number (CIM `endNumber`), i.e. its position among the element's `<winding>`s when the change was made; `item` is then the element |
 | `from` | string | no | The `mrid` before; absent when the item had none |
 | `to` | string | yes | The `mrid` after |
 
@@ -427,6 +427,8 @@ item again. The same equipment on two diagrams is recognised by the same `mrid`.
   nothing else changes it. Each such change is written in the history as a `<mridChange>` child of the revision of
   the save that made it (§4.8), so a reader can tell a deliberate change from a new item and propose an alias or a join
   without guessing. A diagram copied to a new one drops the original's records, as its equipment is new.
+  A transformer's windings reordered later (§6.4) get new end numbers, a record keeps the one of its time; the
+  winding's own `mrid` is its identity.
 
 ### 4.10 SCADA bindings — `<bindings>`, `<scheme>`, `<object>`
 
@@ -660,7 +662,12 @@ larger side.
 </element>
 ```
 
-- 2 to 4 `<winding>`s in order HV, MV, LV1, LV2. Winding *i* uses port *i*.
+- 2 to 4 `<winding>`s in order HV, MV, LV1, LV2: the position of a winding is its CIM end number
+  (`TransformerEnd.endNumber`), end 1 the highest voltage and then descending, and it is the order of the vector group.
+  It has nothing to do with terminal sequence numbers. Winding *i* uses port *i*.
+- Where a winding is drawn is its `slot`, a separate thing from its position: see the table. Putting the windings in
+  end order (the editor's "Reorder windings") moves only data, so each winding keeps its slot and the picture and the
+  wires stay exactly as they were. A transformer drawn in order has no `slot` attribute at all.
 - `autotransformer` (bool), `vectorGroupLabel` (free text, shown when non-empty).
 
 | `<winding>` attribute | Values |
@@ -676,6 +683,7 @@ larger side.
 | `g`, `b` | Magnetizing conductance and susceptance (S) |
 | `phaseAngleClock` | Vector group clock number, 0–11 |
 | `mrid` | The CIM PowerTransformerEnd it was imported from (see §4.9) |
+| `slot` | 1-based place of this winding's circle and lead in the symbol; absent = its own position. The slots of a transformer must be a permutation of 1..N, else they are all ignored. The ports follow the windings: port *i* sits at the lead of winding *i* in its slot |
 
 The `ratedU` … `phaseAngleClock` rows are nameplate parameters (CIM `PowerTransformerEnd`); like
 §6.6, each is optional.

@@ -552,9 +552,10 @@ func SymbolTerminals(el *model.Element, terminals map[string][]model.Point) []mo
 	if el.Class == model.ClassPowerTransformer {
 		count := max(2, len(el.Windings))
 		var out []model.Point
+		slots := model.WindingSlots(*el)
 		for i := range count {
-			ox, oy := render.TransformerWindingOffset(count, i)
-			dir := render.DefaultTerminal(count, i)
+			ox, oy := render.TransformerWindingOffset(count, slots[i])
+			dir := render.DefaultTerminal(count, slots[i])
 			if i < len(el.Windings) && el.Windings[i].Terminal != "" {
 				dir = el.Windings[i].Terminal
 			}

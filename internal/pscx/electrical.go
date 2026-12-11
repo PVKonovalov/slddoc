@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/PVKonovalov/slddoc/internal/model"
+	"github.com/PVKonovalov/slddoc/internal/windingorder"
 )
 
 const manualData = "master:Line_ManualYZ"
@@ -75,7 +76,34 @@ func (r reader) direct(param, unit, field string, factor float64) *float64 {
 	return r.set(param, field, v*factor)
 }
 
+// transformer reads a transformer's windings, then puts them in CIM's end order, the highest rated voltage first
+// (PSCAD's winding 1 may be the generator side): each winding keeps its drawing slot and its port moves with it.
 func (b *builder) transformer(e *model.Element, comp *Component, item *ReportItem) {
+	b.transformerWindings(e, comp, item)
+	probe := model.Diagram{VoltageClasses: b.d.VoltageClasses, Elements: []model.Element{*e}}
+	if windingorder.Reorder(&probe, nil) == 0 {
+		return
+	}
+	*e = probe.Elements[0]
+	swap := func(field string) string {
+		switch {
+		case strings.HasPrefix(field, "windings[0]"):
+			return "windings[1]" + field[len("windings[0]"):]
+		case strings.HasPrefix(field, "windings[1]"):
+			return "windings[0]" + field[len("windings[1]"):]
+		}
+		return field
+	}
+	for i := range item.Mapped {
+		item.Mapped[i].Field = swap(item.Mapped[i].Field)
+	}
+	for i := range item.Empty {
+		item.Empty[i] = swap(item.Empty[i])
+	}
+	b.report.info("transformer %s: winding 2 has the higher rated voltage, so it is end 1 (CIM orders ends from the highest voltage)", item.Name)
+}
+
+func (b *builder) transformerWindings(e *model.Element, comp *Component, item *ReportItem) {
 	r := b.read(item, "item", comp.User)
 	nets := []int{comp.Port("W1").Net, comp.Port("W2").Net}
 	e.Windings = []model.TransformerWinding{{Voltage: b.voltage(nets[0])}, {Voltage: b.voltage(nets[1])}}

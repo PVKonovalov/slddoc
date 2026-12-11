@@ -1402,6 +1402,15 @@ func (b *cimPageBuilder) windings(e *model.Element, obj *cimObject) []string {
 		b.messages = append(b.messages, fmt.Sprintf("transformer %q: only its first 4 of %d windings are drawn", e.Name, len(ends)))
 		ends = ends[:4]
 	}
+	seen := map[float64]bool{}
+	for _, end := range ends {
+		n, ok := end.num("endNumber")
+		if !ok || seen[n] {
+			b.messages = append(b.messages, fmt.Sprintf("transformer %q: its windings have no distinct end numbers, so they keep the order of the file", e.Name))
+			break
+		}
+		seen[n] = true
+	}
 	schemes := map[string]model.WindingScheme{"WindingConnection.Y": model.SchemeWye, "WindingConnection.Yn": model.SchemeWyeN, "WindingConnection.D": model.SchemeDelta}
 	var cns []string
 	for _, end := range ends {

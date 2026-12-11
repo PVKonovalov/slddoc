@@ -285,7 +285,7 @@ func TestSaveLoadRoundTrip_Table2(t *testing.T) {
 
 func TestSaveLoadRoundTrip_MRIDChanges(t *testing.T) {
 	when := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
-	w := 1
+	w := 2
 	d := &Diagram{Width: 10, Height: 10, History: []Revision{
 		{Time: when},
 		{Time: when.Add(time.Minute), IP: "10.0.0.1", MRIDChanges: []MRIDChange{
@@ -297,7 +297,7 @@ func TestSaveLoadRoundTrip_MRIDChanges(t *testing.T) {
 	if err := d.Save(&buf); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`<mridChange item="12" from="old" to="new"></mridChange>`, `winding="1"`} {
+	for _, want := range []string{`<mridChange item="12" from="old" to="new"></mridChange>`, `winding="2"`} {
 		if !strings.Contains(buf.String(), want) && !strings.Contains(buf.String(), strings.Replace(want, `></mridChange>`, `/>`, 1)) {
 			t.Errorf("missing %s in:\n%s", want, buf.String())
 		}
@@ -311,10 +311,39 @@ func TestSaveLoadRoundTrip_MRIDChanges(t *testing.T) {
 	}
 	ch := got.History[1].MRIDChanges
 	if len(got.History[0].MRIDChanges) != 0 || len(ch) != 2 || ch[0] != (MRIDChange{Item: 12, From: "old", To: "new"}) ||
-		ch[1].Item != 7 || ch[1].Winding == nil || *ch[1].Winding != 1 || ch[1].From != "" || ch[1].To != "owner-given" {
+		ch[1].Item != 7 || ch[1].Winding == nil || *ch[1].Winding != 2 || ch[1].From != "" || ch[1].To != "owner-given" {
 		t.Errorf("History = %+v", got.History)
 	}
 	if len(got.MRIDChanges) != 0 {
 		t.Error("pending changes were read from the file")
+	}
+}
+
+// TestSaveLoadRoundTrip_WindingSlot: a winding's slot round-trips, and is written only when it differs from the position.
+func TestSaveLoadRoundTrip_WindingSlot(t *testing.T) {
+	d := &Diagram{Width: 10, Height: 10, Elements: []Element{
+		{ID: 1, Class: ClassPowerTransformer, Shape: "47", Windings: []TransformerWinding{{Slot: 2}, {Slot: 1}}},
+		{ID: 2, Class: ClassPowerTransformer, Shape: "47", Windings: []TransformerWinding{{}, {}}},
+	}}
+	var buf bytes.Buffer
+	if err := d.Save(&buf); err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(buf.String(), `slot=`); n != 2 {
+		t.Errorf("%d slot attributes written, want 2 (only the transformer out of order):\n%s", n, buf.String())
+	}
+	got, err := Load(&buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := WindingSlots(got.Elements[0]); s[0] != 1 || s[1] != 0 {
+		t.Errorf("slots = %v", s)
+	}
+	if s := WindingSlots(got.Elements[1]); s[0] != 0 || s[1] != 1 {
+		t.Errorf("slots = %v", s)
+	}
+	bad := Element{Windings: []TransformerWinding{{Slot: 2}, {Slot: 2}, {}}}
+	if s := WindingSlots(bad); s[0] != 0 || s[1] != 1 || s[2] != 2 {
+		t.Errorf("repeated slots must be ignored as a whole: %v", s)
 	}
 }

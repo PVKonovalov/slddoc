@@ -94,8 +94,8 @@ type Revision struct {
 }
 
 // MRIDChange records the user deliberately replacing an item's mRID, e.g. with one its owner gave for equipment of
-// another party. Item is the element's or connector's id; Winding, set for a transformer winding, is the zero-based
-// position of the winding among the element's windings. From is empty when the item had none.
+// another party. Item is the element's or connector's id; Winding, set for a transformer winding, is its 1-based end
+// number (CIM TransformerEnd.endNumber): its position among the element's windings when the change was made. From is empty when the item had none.
 type MRIDChange struct {
 	Item    int    `xml:"item,attr" json:"item"`
 	Winding *int   `xml:"winding,attr,omitempty" json:"winding,omitempty"`
@@ -1154,6 +1154,10 @@ type TransformerWinding struct {
 	Terminal TerminalDirection `xml:"terminal,attr,omitempty" json:"terminal,omitempty"`
 	// MRID is the CIM PowerTransformerEnd it came from (see Element.MRID).
 	MRID string `xml:"mrid,attr,omitempty" json:"mrid,omitempty"`
+	// Slot is the 1-based place of this winding's circle and lead in the symbol; 0 means its own position in
+	// Element.Windings. The position is the CIM end number (end 1 the highest voltage) and the port number; the slot
+	// is only the drawing, so windings can be put in end order without the picture changing (WindingSlots).
+	Slot int `xml:"slot,attr,omitempty" json:"slot,omitempty"`
 
 	// The winding's nameplate parameters, named as CIM's PowerTransformerEnd:
 	// rated voltage (kV) and power (MVA), series resistance/reactance (Ω),
