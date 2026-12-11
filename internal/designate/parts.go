@@ -150,14 +150,24 @@ func (b *partBuilder) trace(start step, from int) {
 	if len(p.elements) == 0 && len(p.transformers) == 0 {
 		return
 	}
+	var measuring *endRef
 	for _, id := range p.elements {
 		if e := b.g.elements[id]; b.endClasses[e.Class] {
 			ref := endRef{element: id}
 			for _, port := range e.Ports {
 				ref.nodes = append(ref.nodes, port.Node)
 			}
+			if e.Class == model.ClassVoltageTransformer {
+				if measuring == nil {
+					measuring = &ref
+				}
+				continue
+			}
 			p.ends = append(p.ends, ref)
 		}
+	}
+	if len(p.ends) == 0 && measuring != nil {
+		p.ends = append(p.ends, *measuring)
 	}
 	if !p.hasAt && len(p.elements) > 0 {
 		p.at = position(b.g.elements[p.elements[0]])

@@ -29,7 +29,9 @@ type Decision struct {
 	Pinned     []int          `json:"pinned,omitempty"`
 }
 
-// DefaultEndClasses are the element classes a connection exists for; lines are connectors and always count.
+// DefaultEndClasses are the element classes a connection exists for; lines are connectors and always count. A voltage
+// transformer belongs to the connection it hangs on and is an end only when the part has no other end (a busbar VT
+// connection), however many VTs it holds.
 var DefaultEndClasses = []model.Class{
 	model.ClassPowerTransformer, model.ClassBooster, model.ClassGenerator, model.ClassSynchronousCompensator,
 	model.ClassSynchronousMotor, model.ClassNetworkInfeed, model.ClassLoad, model.ClassCapacitorBank,

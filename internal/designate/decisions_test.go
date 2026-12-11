@@ -169,3 +169,15 @@ func TestDecisions_NotForPartsReachingNoBusbar(t *testing.T) {
 		t.Errorf("a piece joined to no busbar is a repair matter, not a decision: %+v", p.Decisions)
 	}
 }
+
+func TestDecisions_VoltageTransformerIsAnEndOnlyAlone(t *testing.T) {
+	b := newBuilder()
+	bus := b.busbar(0, 400, 100, 1, 100, 200)
+	n := b.chain(bus[0], 100, 100, 1, "162", "41")
+	b.line(n, 1)
+	b.element("55", 140, 200, 1, n)
+	b.chain(bus[1], 200, 100, 1, "162", "55")
+	if p := Designate(b.d, testOptions); len(p.Decisions) != 0 {
+		t.Errorf("a VT on a line, and a busbar VT connection, are one connection each: %+v", p.Decisions)
+	}
+}
