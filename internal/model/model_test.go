@@ -282,3 +282,39 @@ func TestSaveLoadRoundTrip_Table2(t *testing.T) {
 		t.Errorf("Cells[1] = %+v, want Fill:red TextColor:white", e.Cells[1])
 	}
 }
+
+func TestSaveLoadRoundTrip_MRIDChanges(t *testing.T) {
+	when := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
+	w := 1
+	d := &Diagram{Width: 10, Height: 10, History: []Revision{
+		{Time: when},
+		{Time: when.Add(time.Minute), IP: "10.0.0.1", MRIDChanges: []MRIDChange{
+			{Item: 12, From: "old", To: "new"},
+			{Item: 7, Winding: &w, To: "owner-given"},
+		}},
+	}, MRIDChanges: []MRIDChange{{Item: 1, To: "pending"}}}
+	var buf bytes.Buffer
+	if err := d.Save(&buf); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`<mridChange item="12" from="old" to="new"></mridChange>`, `winding="1"`} {
+		if !strings.Contains(buf.String(), want) && !strings.Contains(buf.String(), strings.Replace(want, `></mridChange>`, `/>`, 1)) {
+			t.Errorf("missing %s in:\n%s", want, buf.String())
+		}
+	}
+	if strings.Contains(buf.String(), "pending") {
+		t.Error("the changes still to be saved must not be written to the file")
+	}
+	got, err := Load(&buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ch := got.History[1].MRIDChanges
+	if len(got.History[0].MRIDChanges) != 0 || len(ch) != 2 || ch[0] != (MRIDChange{Item: 12, From: "old", To: "new"}) ||
+		ch[1].Item != 7 || ch[1].Winding == nil || *ch[1].Winding != 1 || ch[1].From != "" || ch[1].To != "owner-given" {
+		t.Errorf("History = %+v", got.History)
+	}
+	if len(got.MRIDChanges) != 0 {
+		t.Error("pending changes were read from the file")
+	}
+}

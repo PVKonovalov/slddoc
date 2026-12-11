@@ -74,6 +74,9 @@ type Diagram struct {
 	// History lists the diagram's saves, oldest first. The editor's server
 	// appends one entry per save; it never affects rendering.
 	History []Revision `xml:"history>revision" json:"history,omitempty"`
+	// MRIDChanges are the mRID changes made since the last save. The client collects them in the diagram it sends;
+	// the server moves them into that save's Revision and sends the diagram back without them. Never in the file.
+	MRIDChanges []MRIDChange `xml:"-" json:"mridChanges,omitempty"`
 
 	// SourceParams is the imported case's own data (see SourceParams).
 	SourceParams *SourceParams `xml:"sourceParams,omitempty" json:"sourceParams,omitempty"`
@@ -86,6 +89,18 @@ type Revision struct {
 	IP   string    `xml:"ip,attr,omitempty" json:"ip,omitempty"`
 	// Note is a machine-readable reason when the revision is not an ordinary save, e.g. NoteMRIDs.
 	Note string `xml:"note,attr,omitempty" json:"note,omitempty"`
+	// MRIDChanges are the deliberate changes of an item's mRID this save made (see MRIDChange).
+	MRIDChanges []MRIDChange `xml:"mridChange,omitempty" json:"mridChanges,omitempty"`
+}
+
+// MRIDChange records the user deliberately replacing an item's mRID, e.g. with one its owner gave for equipment of
+// another party. Item is the element's or connector's id; Winding, set for a transformer winding, is the zero-based
+// position of the winding among the element's windings. From is empty when the item had none.
+type MRIDChange struct {
+	Item    int    `xml:"item,attr" json:"item"`
+	Winding *int   `xml:"winding,attr,omitempty" json:"winding,omitempty"`
+	From    string `xml:"from,attr,omitempty" json:"from,omitempty"`
+	To      string `xml:"to,attr" json:"to"`
 }
 
 // NoteMRIDs is the Revision.Note of the revision the server writes when opening a diagram assigned mRIDs.

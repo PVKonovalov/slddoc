@@ -367,9 +367,25 @@ the client) and keeps only the most recent entries. Not rendered.
 | `ip` | string | no | Client IP address the save came from |
 | `note` | string | no | Why, when it was not an ordinary save: `mrids`, the server assigned mRIDs (§4.9) when the diagram was opened |
 
+A `<revision>` may hold `<mridChange>` children: the deliberate changes of an item's `mrid` made in that save (§4.9),
+one per change, in the order made. They are the record a reader of the file (rdss-dms on re-import) uses to tell a
+deliberate change of an item's identity from a new item.
+
+| `<mridChange>` attribute | Type | Req. | Meaning |
+|---|---|---|---|
+| `item` | int | yes | The `id` of the element or connector whose `mrid` changed |
+| `winding` | int | no | For a transformer winding: its zero-based position among the element's `<winding>`s; `item` is then the element |
+| `from` | string | no | The `mrid` before; absent when the item had none |
+| `to` | string | yes | The `mrid` after |
+
 ```xml
 <revision time="2026-10-15T10:42:07Z" ip="10.0.3.41"/>
+<revision time="2026-12-11T09:00:00Z" ip="10.0.3.41">
+  <mridChange item="12" from="0198a3c0-0000-7000-8000-000000000001" to="7c1d0b52-2f0a-4c7e-9a43-3b1f0e6d2a10"/>
+</revision>
 ```
+
+Only the most recent revisions are kept (the editor keeps 200), so a record older than that is gone with its revision.
 
 ### 4.9 CIM identities — `mrid`
 
@@ -407,7 +423,9 @@ item again. The same equipment on two diagrams is recognised by the same `mrid`.
 - A whole diagram copied to a new one ("Save As"; `RenewMRIDs`) gets new ones throughout and loses the CIM identities
   of its nodes, ports and line Terminals. Renaming or moving the same diagram keeps them.
 - The user may set an item's `mrid` on purpose (equipment owned by another party whose mRID its owner gave), and
-  nothing else changes it.
+  nothing else changes it. Each such change is written in the history as a `<mridChange>` child of the revision of
+  the save that made it (§4.8), so a reader can tell a deliberate change from a new item and propose an alias or a join
+  without guessing. A diagram copied to a new one drops the original's records, as its equipment is new.
 
 ### 4.10 SCADA bindings — `<bindings>`, `<scheme>`, `<object>`
 

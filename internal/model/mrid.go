@@ -173,9 +173,14 @@ func EnsureMRIDs(d *Diagram) bool {
 }
 
 // RenewMRIDs gives every equipment item, winding and equipment connector of d a new mRID and drops the CIM
-// identities of its nodes, ports and line terminals, for a diagram copied to a new one: its equipment is not the
-// original's.
+// identities of its nodes, ports and line terminals, and forgets the recorded mRID changes, for a diagram copied to a
+// new one: its equipment is not the original's.
 func RenewMRIDs(d *Diagram) {
+	// The copy's equipment is not the original's: the original's deliberate changes don't describe it.
+	d.MRIDChanges = nil
+	for i := range d.History {
+		d.History[i].MRIDChanges = nil
+	}
 	for i := range d.Nodes {
 		d.Nodes[i].MRID = ""
 	}

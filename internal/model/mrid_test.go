@@ -83,7 +83,12 @@ func TestRenewMRIDs(t *testing.T) {
 	EnsureMRIDs(d)
 	old := d.Elements[0].MRID
 	oldConn := d.Connectors[0].MRID
+	d.History = []Revision{{MRIDChanges: []MRIDChange{{Item: 1, From: "a", To: "b"}}}}
+	d.MRIDChanges = []MRIDChange{{Item: 1, To: "c"}}
 	RenewMRIDs(d)
+	if len(d.History[0].MRIDChanges) != 0 || len(d.MRIDChanges) != 0 {
+		t.Error("a copy must not keep the original's recorded mRID changes")
+	}
 	if d.Elements[0].MRID == old || d.Connectors[0].MRID == oldConn || !uuidV7.MatchString(d.Elements[0].MRID) {
 		t.Error("mRIDs were not renewed")
 	}

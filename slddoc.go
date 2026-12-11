@@ -95,6 +95,7 @@ type (
 	DuplicateGroup     = model.DuplicateGroup
 	DuplicateItem      = model.DuplicateItem
 	HeldMRID           = model.HeldMRID
+	MRIDChange         = model.MRIDChange
 	MRIDGroup          = model.MRIDGroup
 	MRIDItem           = model.MRIDItem
 	Class              = model.Class
