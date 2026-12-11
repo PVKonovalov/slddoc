@@ -207,3 +207,20 @@ func TestRepair_RemovesBusStub(t *testing.T) {
 		t.Error("a second Repair should change nothing")
 	}
 }
+
+// TestRepairKeepsMRIDOnShapeChange: an item's mRID is its primary key, so changing an element's class and shape (its
+// ports are then fitted to the new terminals) leaves it unchanged, and EnsureMRIDs has nothing to add.
+func TestRepairKeepsMRIDOnShapeChange(t *testing.T) {
+	terminals := map[string][]model.Point{"41": {{X: 0, Y: -10}, {X: 0, Y: 10}}, "42": {{X: 0, Y: -20}, {X: 0, Y: 20}}}
+	d := &model.Diagram{LastID: 1, Elements: []model.Element{{ID: 1, Class: model.ClassBreaker, Shape: "41", X: 100, Y: 100,
+		MRID: "0198a3c0-0000-7000-8000-000000000001"}}}
+	Repair(d, terminals)
+	d.Elements[0].Class, d.Elements[0].Shape = model.ClassDisconnector, "42"
+	Repair(d, terminals)
+	if d.Elements[0].MRID != "0198a3c0-0000-7000-8000-000000000001" {
+		t.Errorf("mRID = %q after a class and shape change", d.Elements[0].MRID)
+	}
+	if model.EnsureMRIDs(d) {
+		t.Error("EnsureMRIDs changed a diagram whose equipment all hold unique mRIDs")
+	}
+}
