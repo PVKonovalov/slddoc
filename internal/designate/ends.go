@@ -27,83 +27,118 @@ func endClassSet(classes []model.Class) map[model.Class]bool {
 }
 
 // ownerOfEnds tells, per element of p, which connection end (index into p.ends) owns it: the elements only on that end's
-// own branch, between the end and the first junction another end's path joins. Elements that serve several ends (a
-// shared run, the middle breaker of a breaker-and-a-half diameter) or reach none have no owner and are not in the map.
+// own branch. Seen from the busbars, an element serves the ends beyond it (reached going strictly away from the
+// busbars); when that is one end the element is its, when several (a shared run, the middle breaker of a
+// breaker-and-a-half diameter) it has no owner and is not in the map. An end element is always its own.
 func (x *designator) ownerOfEnds(p *part) map[int]int {
-	nodeEnds := map[int][]int{}
-	endElement := map[int]int{}
+	endsAt := map[int][]int{}
+	owner := map[int]int{}
+	isEnd := map[int]bool{}
 	for i, end := range p.ends {
 		for _, n := range end.nodes {
-			nodeEnds[n] = append(nodeEnds[n], i)
+			endsAt[n] = append(endsAt[n], i)
 		}
 		if end.element != 0 {
-			endElement[end.element] = i
+			owner[end.element] = i
+			isEnd[end.element] = true
 		}
 	}
-	// A node several ends' walks reach is a junction; the second walk stops there, so an end's own branch stays its own.
-	junction := map[int]bool{}
-	visits := map[int]int{}
-	x.walkEnds(p, nodeEnds, endElement, func(i, n int) bool { visits[n]++; return false }, nil)
-	for n, c := range visits {
-		junction[n] = c >= 2
-	}
-	count := map[int]int{}
-	last := map[int]int{}
-	x.walkEnds(p, nodeEnds, endElement, func(i, n int) bool {
-		return junction[n] && !slices.Contains(p.ends[i].nodes, n)
-	}, func(i, id int) { count[id]++; last[id] = i })
-	owner := map[int]int{}
-	for id, c := range count {
-		if c == 1 {
-			owner[id] = last[id]
+	away := x.distanceFromBusbars(isEnd)
+	beyond := map[int][]int{}
+	var ends func(n int) []int
+	ends = func(n int) []int {
+		if r, ok := beyond[n]; ok {
+			return r
 		}
+		beyond[n] = nil
+		set := slices.Clone(endsAt[n])
+		next := func(m int) {
+			if d, ok := away[m]; ok && d > away[n] {
+				for _, i := range ends(m) {
+					if !slices.Contains(set, i) {
+						set = append(set, i)
+					}
+				}
+			}
+		}
+		for _, w := range x.g.wires[n] {
+			if !w.line {
+				next(w.other)
+			}
+		}
+		for _, e := range x.g.at[n] {
+			if e.Class == model.ClassBusBarSection || isEnd[e.ID] {
+				continue
+			}
+			for _, port := range e.Ports {
+				next(port.Node)
+			}
+		}
+		beyond[n] = set
+		return set
 	}
-	for id, i := range endElement {
-		owner[id] = i
+	for _, id := range p.elements {
+		if isEnd[id] {
+			continue
+		}
+		e := x.g.elements[id]
+		far := -1
+		var served []int
+		for _, port := range e.Ports {
+			d, ok := away[port.Node]
+			if !ok || d < far {
+				continue
+			}
+			if d > far {
+				far, served = d, nil
+			}
+			for _, i := range ends(port.Node) {
+				if !slices.Contains(served, i) {
+					served = append(served, i)
+				}
+			}
+		}
+		if len(served) == 1 {
+			owner[id] = served[0]
+		}
 	}
 	return owner
 }
 
-// walkEnds goes out from every end of p, stopping at busbars, at nodes another end hangs on, at the other ends
-// themselves and where stop(end, node) says; visit is called for each node reached and element reached once per end.
-func (x *designator) walkEnds(p *part, nodeEnds map[int][]int, endElement map[int]int, stop func(end, node int) bool, element func(end, id int)) {
-	for i, end := range p.ends {
-		seenNode := map[int]bool{}
-		seenElement := map[int]bool{}
-		queue := slices.Clone(end.nodes)
-		for len(queue) > 0 {
-			n := queue[0]
-			queue = queue[1:]
-			if seenNode[n] || len(x.g.busbarAt[n]) > 0 {
+// distanceFromBusbars gives every node reachable from a busbar connection point without passing a busbar, a line or
+// one of the skipped (end) elements its number of steps from the busbars.
+func (x *designator) distanceFromBusbars(skip map[int]bool) map[int]int {
+	dist := map[int]int{}
+	var queue []int
+	for n, ids := range x.g.busbarAt {
+		if len(ids) > 0 {
+			dist[n] = 0
+			queue = append(queue, n)
+		}
+	}
+	slices.Sort(queue)
+	for len(queue) > 0 {
+		n := queue[0]
+		queue = queue[1:]
+		visit := func(m int) {
+			if _, ok := dist[m]; !ok {
+				dist[m] = dist[n] + 1
+				queue = append(queue, m)
+			}
+		}
+		for _, w := range x.g.wires[n] {
+			if !w.line {
+				visit(w.other)
+			}
+		}
+		for _, e := range x.g.at[n] {
+			if e.Class == model.ClassBusBarSection || skip[e.ID] {
 				continue
 			}
-			seenNode[n] = true
-			if stop(i, n) {
-				continue
-			}
-			if !slices.Contains(end.nodes, n) && slices.ContainsFunc(nodeEnds[n], func(j int) bool { return j != i }) {
-				continue
-			}
-			for _, w := range x.g.wires[n] {
-				if !w.line {
-					queue = append(queue, w.other)
-				}
-			}
-			for _, e := range x.g.at[n] {
-				if e.ID == end.element || e.Class == model.ClassBusBarSection || seenElement[e.ID] {
-					continue
-				}
-				seenElement[e.ID] = true
-				if element != nil {
-					element(i, e.ID)
-				}
-				if _, isEnd := endElement[e.ID]; isEnd {
-					continue
-				}
-				for _, port := range e.Ports {
-					queue = append(queue, port.Node)
-				}
+			for _, port := range e.Ports {
+				visit(port.Node)
 			}
 		}
 	}
+	return dist
 }
