@@ -106,6 +106,24 @@ func DuplicateMRIDs(d *Diagram) []MRIDGroup {
 	return out
 }
 
+// HeldMRID is an mRID held by an equipment item, winding or equipment connector of a diagram.
+type HeldMRID struct {
+	MRID string `json:"mrid"`
+	MRIDItem
+}
+
+// HeldMRIDs lists every mRID d's equipment items, windings and equipment connectors hold, in ascending order of item
+// id, each with its holder (NewMRID empty).
+func HeldMRIDs(d *Diagram) []HeldMRID {
+	var out []HeldMRID
+	for _, s := range mridSlots(d) {
+		if *s.slot != "" {
+			out = append(out, HeldMRID{*s.slot, s.item})
+		}
+	}
+	return out
+}
+
 // MissingMRIDs lists the equipment items, windings and equipment connectors of d that have no mRID.
 func MissingMRIDs(d *Diagram) []MRIDItem {
 	var out []MRIDItem

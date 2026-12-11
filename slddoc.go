@@ -94,6 +94,7 @@ type (
 	DeletedBinding     = model.DeletedBinding
 	DuplicateGroup     = model.DuplicateGroup
 	DuplicateItem      = model.DuplicateItem
+	HeldMRID           = model.HeldMRID
 	MRIDGroup          = model.MRIDGroup
 	MRIDItem           = model.MRIDItem
 	Class              = model.Class
@@ -338,6 +339,9 @@ func EnsureMRIDs(d *Diagram) bool { return model.EnsureMRIDs(d) }
 
 // DuplicateMRIDs lists the mRIDs several items hold; call it before EnsureMRIDs, then FillNewMRIDs after it.
 func DuplicateMRIDs(d *Diagram) []MRIDGroup { return model.DuplicateMRIDs(d) }
+
+// HeldMRIDs lists the mRIDs the equipment of d holds, each with its holder.
+func HeldMRIDs(d *Diagram) []HeldMRID { return model.HeldMRIDs(d) }
 
 // MissingMRIDs lists the equipment items, windings and equipment connectors without an mRID.
 func MissingMRIDs(d *Diagram) []MRIDItem { return model.MissingMRIDs(d) }

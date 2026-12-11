@@ -123,3 +123,13 @@ func TestMissingMRIDs(t *testing.T) {
 		t.Errorf("missing after EnsureMRIDs = %+v", got)
 	}
 }
+
+func TestHeldMRIDs(t *testing.T) {
+	d := mridDiagram()
+	d.Elements[0].MRID = "a"
+	d.Connectors[0].MRID = "c"
+	got := HeldMRIDs(d)
+	if len(got) != 2 || got[0].MRID != "a" || got[0].Kind != "element" || got[1].MRID != "c" || got[1].Kind != "connector" {
+		t.Errorf("HeldMRIDs = %+v", got)
+	}
+}
