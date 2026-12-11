@@ -342,6 +342,9 @@ func FillNewMRIDs(d *Diagram, groups []MRIDGroup) { model.FillNewMRIDs(d, groups
 // RenewMRIDs gives every equipment item of a diagram copied to a new one a new mRID and drops its CIM identities.
 func RenewMRIDs(d *Diagram) { model.RenewMRIDs(d) }
 
+// NoteMRIDs is the Revision.Note of the revision written when opening a diagram assigned mRIDs.
+const NoteMRIDs = model.NoteMRIDs
+
 // NewMRID returns a new identity, a lower-case UUID v7.
 func NewMRID() string { return model.NewMRID() }
 

@@ -84,7 +84,12 @@ type Diagram struct {
 type Revision struct {
 	Time time.Time `xml:"time,attr" json:"time"`
 	IP   string    `xml:"ip,attr,omitempty" json:"ip,omitempty"`
+	// Note is a machine-readable reason when the revision is not an ordinary save, e.g. NoteMRIDs.
+	Note string `xml:"note,attr,omitempty" json:"note,omitempty"`
 }
+
+// NoteMRIDs is the Revision.Note of the revision the server writes when opening a diagram assigned mRIDs.
+const NoteMRIDs = "mrids"
 
 // EditorSettings is a diagram's own saved editing preferences. It has no
 // effect on rendering an already-placed Element/Connector — only on the

@@ -365,6 +365,7 @@ the client) and keeps only the most recent entries. Not rendered.
 |---|---|---|---|
 | `time` | RFC 3339 timestamp | yes | When the save happened (UTC) |
 | `ip` | string | no | Client IP address the save came from |
+| `note` | string | no | Why, when it was not an ordinary save: `mrids`, the server assigned mRIDs (§4.9) when the diagram was opened |
 
 ```xml
 <revision time="2026-10-15T10:42:07Z" ip="10.0.3.41"/>

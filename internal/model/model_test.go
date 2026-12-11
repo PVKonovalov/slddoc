@@ -192,7 +192,7 @@ func TestSave_OmitsEmptyPathWrapperTags(t *testing.T) {
 
 func TestSaveLoadRoundTrip_History(t *testing.T) {
 	when := time.Date(2026, 10, 15, 10, 42, 7, 0, time.UTC)
-	d := &Diagram{Width: 10, Height: 10, History: []Revision{{Time: when, IP: "10.0.3.41"}, {Time: when.Add(time.Minute)}}}
+	d := &Diagram{Width: 10, Height: 10, History: []Revision{{Time: when, IP: "10.0.3.41"}, {Time: when.Add(time.Minute), Note: NoteMRIDs}}}
 
 	var buf bytes.Buffer
 	if err := d.Save(&buf); err != nil {
@@ -205,7 +205,7 @@ func TestSaveLoadRoundTrip_History(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.History) != 2 || !got.History[0].Time.Equal(when) || got.History[0].IP != "10.0.3.41" || got.History[1].IP != "" {
+	if len(got.History) != 2 || !got.History[0].Time.Equal(when) || got.History[0].IP != "10.0.3.41" || got.History[1].IP != "" || got.History[1].Note != NoteMRIDs {
 		t.Errorf("History = %+v", got.History)
 	}
 
