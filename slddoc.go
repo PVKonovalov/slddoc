@@ -333,11 +333,14 @@ func DropDefaultHaloColors(e *Element, halos LineHalos) { model.DropDefaultHaloC
 func EnsureIDs(d *Diagram) bool { return repair.EnsureIDs(d) }
 
 // EnsureMRIDs gives every equipment item, winding and equipment connector without an mRID a new UUID v7, and a new
-// one to each later holder of an mRID another item holds; it reports whether anything changed.
+// one to every holder of an mRID but the one with the lowest id; it reports whether anything changed.
 func EnsureMRIDs(d *Diagram) bool { return model.EnsureMRIDs(d) }
 
 // DuplicateMRIDs lists the mRIDs several items hold; call it before EnsureMRIDs, then FillNewMRIDs after it.
 func DuplicateMRIDs(d *Diagram) []MRIDGroup { return model.DuplicateMRIDs(d) }
+
+// MissingMRIDs lists the equipment items, windings and equipment connectors without an mRID.
+func MissingMRIDs(d *Diagram) []MRIDItem { return model.MissingMRIDs(d) }
 
 func FillNewMRIDs(d *Diagram, groups []MRIDGroup) { model.FillNewMRIDs(d, groups) }
 

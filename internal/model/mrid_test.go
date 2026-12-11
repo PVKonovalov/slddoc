@@ -94,3 +94,32 @@ func TestRenewMRIDs(t *testing.T) {
 		t.Error("renewed mRIDs must be distinct")
 	}
 }
+
+// TestEnsureMRIDsLowestIDKeeps: ids only grow, so of two holders of an mRID the lower id is the original and keeps
+// it, wherever the items stand in the file.
+func TestEnsureMRIDsLowestIDKeeps(t *testing.T) {
+	d := &Diagram{Elements: []Element{
+		{ID: 9, Class: ClassBreaker, MRID: "same", Ports: []Port{{Name: "1"}}},
+		{ID: 3, Class: ClassBreaker, MRID: "same", Ports: []Port{{Name: "1"}}},
+	}, Connectors: []Connector{{ID: 5, Kind: KindBusWork, MRID: "same"}}}
+	groups := DuplicateMRIDs(d)
+	if len(groups) != 1 || groups[0].Items[0].Index != 1 {
+		t.Fatalf("groups = %+v, want the element with id 3 listed first", groups)
+	}
+	EnsureMRIDs(d)
+	FillNewMRIDs(d, groups)
+	if d.Elements[1].MRID != "same" || d.Elements[0].MRID == "same" || d.Connectors[0].MRID == "same" {
+		t.Errorf("mRIDs: id9 %q, id3 %q, id5 %q; want id 3 to keep it", d.Elements[0].MRID, d.Elements[1].MRID, d.Connectors[0].MRID)
+	}
+}
+
+func TestMissingMRIDs(t *testing.T) {
+	d := mridDiagram()
+	if got := MissingMRIDs(d); len(got) != 6 {
+		t.Errorf("missing = %+v, want 2 elements, 2 windings and 2 connectors", got)
+	}
+	EnsureMRIDs(d)
+	if got := MissingMRIDs(d); len(got) != 0 {
+		t.Errorf("missing after EnsureMRIDs = %+v", got)
+	}
+}

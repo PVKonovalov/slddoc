@@ -78,6 +78,9 @@ type SchemeRef struct {
 	// Registered tells that the scheme was registered by an export of this diagram, so its file name follows the
 	// diagram's path; false for a scheme linked from the provider.
 	Registered bool `xml:"registered,attr,omitempty" json:"registered,omitempty"`
+	// Hash is a SHA-256 (hex) of what that export sent, set by the exporting program; the diagram has changed since
+	// the export when what it would send now hashes differently. Empty for an export made before it was kept.
+	Hash string `xml:"hash,attr,omitempty" json:"hash,omitempty"`
 }
 
 // ReadScheme reads only the <scheme> of the .xsld in r, without parsing the rest: it stops at the first child of

@@ -385,19 +385,29 @@ the export notes it (`mrid`). A ConnectivityNode takes the mRID its Nodes keep w
 them (Nodes added since keep none); joined ones keep several and get a derived one. Containers, base voltages and
 everything else the export derives get derived mRIDs.
 
-The editor gives every item that is equipment its own `mrid`, a lower-case UUID version 7: an element with terminals
-or windings, each transformer `<winding>`, and a connector of kind `BusWork`, `OverheadLine`, `CableLine` or
-`LinkToObject`. Nodes, ports, labels, digital devices and bar instruments get none. An item gets it when it is
-created (placed, drawn, pasted, duplicated, inserted as a custom element, split off a wire); a diagram opened or
-imported without them has them filled in (slddoc `EnsureMRIDs`). An `mrid` already present, a UUID or not, is never
-replaced; of two items of a diagram holding the same one, the later gets a new one (`DuplicateMRIDs` lists them).
-The same equipment on two diagrams is recognised by the same `mrid`.
+**An item's `mrid` is its primary key.** It is set once, when the item is created, and never changes for the life of
+that item; a new `mrid` means a new item (a copy, a newly drawn item, the new piece of a split line), never the same
+item again. The same equipment on two diagrams is recognised by the same `mrid`. Hence:
 
-Copying (paste, duplicate, a custom element, "Save as custom element") drops the source's `mrid`, so the copy gets a
-new one; a whole diagram copied to a new one (`RenewMRIDs`) gets new ones throughout and loses the CIM identities of
-its nodes, ports and line Terminals. Splitting a line: the piece that keeps the id keeps `mrid` and `fromMrid` and
-loses `toMrid`; the new piece gets a new `mrid` and the old `toMrid`, and no `fromMrid`. Ports and Terminals get no
-mRID of their own from the editor.
+- The editor gives every item that is equipment its own `mrid`, a lower-case UUID version 7: an element with terminals
+  or windings, each transformer `<winding>`, and a connector of kind `BusWork`, `OverheadLine`, `CableLine` or
+  `LinkToObject`. Nodes, ports, labels, digital devices and bar instruments get none. The client assigns it when it
+  creates the item (placed, drawn, pasted, duplicated, inserted as a custom element, split off a wire); a diagram
+  opened or imported without them has them filled in (slddoc `EnsureMRIDs`) and returned to the client at once. A save
+  never generates one: it only reports what is missing or duplicated.
+- An `mrid` already present, a UUID or not, is never replaced. Of several items of a diagram holding the same one, the
+  one with the lowest id keeps it (ids only grow, so it is the original) and the others get new ones
+  (`DuplicateMRIDs` lists them, the original first).
+- Copy and duplicate drop the source's `mrid`, so the copy gets a new one. Cut and paste is a move: a pasted item keeps
+  its `mrid` when no item of the target diagram holds it (the cut removed the source), within one diagram and across
+  diagrams.
+- Changing an item's class or shape keeps its `mrid`.
+- Splitting a line: the piece that keeps the id keeps `mrid` and `fromMrid` and loses `toMrid`; the new piece gets a
+  new `mrid` and the old `toMrid`, and no `fromMrid`. Ports and Terminals get no mRID of their own from the editor.
+- A whole diagram copied to a new one ("Save As"; `RenewMRIDs`) gets new ones throughout and loses the CIM identities
+  of its nodes, ports and line Terminals. Renaming or moving the same diagram keeps them.
+- The user may set an item's `mrid` on purpose (equipment owned by another party whose mRID its owner gave), and
+  nothing else changes it.
 
 ### 4.10 SCADA bindings — `<bindings>`, `<scheme>`, `<object>`
 
@@ -437,10 +447,10 @@ An item has at most one binding of each kind (`ValidateBindings`).
 </element>
 ```
 
-On `<diagram>`, `<scheme source ref exported registered>` is the provider's scheme the diagram is linked and exported
+On `<diagram>`, `<scheme source ref exported registered hash>` is the provider's scheme the diagram is linked and exported
 to (RSDU: `VS_FORM.ID`), absent until the user links one; `exported` (RFC 3339, optional) is when the diagram was last
 exported to it; `registered="true"` (optional) tells that an export of this diagram registered the scheme, so the
-scheme's file name follows the diagram's path (a scheme linked from the provider keeps its own). One scheme belongs to at most one diagram. `<scheme>` is written right after `<editor>`, before `<object>` and
+scheme's file name follows the diagram's path (a scheme linked from the provider keeps its own). `hash` (optional) is a SHA-256 of what that export sent (the components with their bindings and the static SVG without its generator comment), so that changes the export doesn't send, such as assigning mRIDs, don't count as changes since the export; absent for an export made before it was kept. One scheme belongs to at most one diagram. `<scheme>` is written right after `<editor>`, before `<object>` and
 `<layers>`, so `ReadScheme` can read it from the head of a large file. `<object>` (a `<binding>`'s attributes) the object the whole diagram is bound to
 (RSDU: `VS_OBJ_TUNE`).
 

@@ -1,6 +1,8 @@
 package model
 
 import (
+	"cmp"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -41,45 +43,75 @@ func ConnectorCarriesMRID(k ConnectorKind) bool {
 	return false
 }
 
-// mridSlots calls visit with a pointer to the mRID of every item of d that carries one, in diagram order, and a
-// description of the item without NewMRID.
-func mridSlots(d *Diagram, visit func(slot *string, it MRIDItem)) {
+// mridSlot is the mRID of one item of d that carries one, with the item's id (a winding: its element's, then its own
+// number) that orders the holders of an mRID: ids only grow, so the lowest id is the original.
+type mridSlot struct {
+	slot *string
+	id   int
+	sub  int
+	item MRIDItem
+}
+
+// mridSlots returns the mRID of every item of d that carries one, in ascending order of item id (a winding after its
+// element; a tie keeps diagram order).
+func mridSlots(d *Diagram) []mridSlot {
+	var out []mridSlot
 	for i := range d.Elements {
 		e := &d.Elements[i]
 		if !CarriesMRID(*e) {
 			continue
 		}
-		visit(&e.MRID, MRIDItem{Kind: "element", Index: i, Class: string(e.Class), Name: e.Name})
+		out = append(out, mridSlot{&e.MRID, e.ID, 0, MRIDItem{Kind: "element", Index: i, Class: string(e.Class), Name: e.Name}})
 		for w := range e.Windings {
-			visit(&e.Windings[w].MRID, MRIDItem{Kind: "winding", Index: i, Winding: w, Class: string(e.Class), Name: e.Name})
+			out = append(out, mridSlot{&e.Windings[w].MRID, e.ID, w + 1,
+				MRIDItem{Kind: "winding", Index: i, Winding: w, Class: string(e.Class), Name: e.Name}})
 		}
 	}
 	for i := range d.Connectors {
 		c := &d.Connectors[i]
 		if ConnectorCarriesMRID(c.Kind) {
-			visit(&c.MRID, MRIDItem{Kind: "connector", Index: i, Class: string(c.Kind), Name: c.Name})
+			out = append(out, mridSlot{&c.MRID, c.ID, 0, MRIDItem{Kind: "connector", Index: i, Class: string(c.Kind), Name: c.Name}})
 		}
 	}
+	slices.SortStableFunc(out, func(a, b mridSlot) int {
+		if a.id != b.id {
+			return cmp.Compare(a.id, b.id)
+		}
+		return cmp.Compare(a.sub, b.sub)
+	})
+	return out
 }
 
-// DuplicateMRIDs lists the mRIDs held by more than one equipment item, connector or winding of d, in order of first
-// appearance. Call it before EnsureMRIDs replaces the later holders' mRIDs.
+// DuplicateMRIDs lists the mRIDs held by more than one equipment item, connector or winding of d, each group's
+// holders in ascending order of item id: the first, the lowest id, is the original and keeps it under EnsureMRIDs.
+// Call it before EnsureMRIDs.
 func DuplicateMRIDs(d *Diagram) []MRIDGroup {
 	byMRID := map[string][]MRIDItem{}
 	var order []string
-	mridSlots(d, func(slot *string, it MRIDItem) {
-		if *slot == "" {
-			return
+	for _, s := range mridSlots(d) {
+		if *s.slot == "" {
+			continue
 		}
-		if _, ok := byMRID[*slot]; !ok {
-			order = append(order, *slot)
+		if _, ok := byMRID[*s.slot]; !ok {
+			order = append(order, *s.slot)
 		}
-		byMRID[*slot] = append(byMRID[*slot], it)
-	})
+		byMRID[*s.slot] = append(byMRID[*s.slot], s.item)
+	}
 	var out []MRIDGroup
 	for _, m := range order {
 		if len(byMRID[m]) > 1 {
 			out = append(out, MRIDGroup{MRID: m, Items: byMRID[m]})
+		}
+	}
+	return out
+}
+
+// MissingMRIDs lists the equipment items, windings and equipment connectors of d that have no mRID.
+func MissingMRIDs(d *Diagram) []MRIDItem {
+	var out []MRIDItem
+	for _, s := range mridSlots(d) {
+		if *s.slot == "" {
+			out = append(out, s.item)
 		}
 	}
 	return out
@@ -104,19 +136,21 @@ func FillNewMRIDs(d *Diagram, groups []MRIDGroup) {
 }
 
 // EnsureMRIDs gives every equipment item (an element with terminals or windings), winding and equipment connector
-// (BusWork, OverheadLine, CableLine, LinkToObject) without an mRID a new one, and a new one to each later holder of
-// an mRID an earlier item already holds. An mRID that is present and unique is kept as it is, UUID or not. Returns
-// whether anything changed.
+// (BusWork, OverheadLine, CableLine, LinkToObject) without an mRID a new one, and a new one to each holder of an
+// mRID except the one with the lowest id (the original; the others are copies). An mRID that is present and unique is
+// kept as it is, UUID or not. The editor calls it only where the diagram goes to the client afterwards (open,
+// import), never on save: an mRID is an item's primary key and the client has to know it. Returns whether anything
+// changed.
 func EnsureMRIDs(d *Diagram) bool {
 	seen := map[string]bool{}
 	changed := false
-	mridSlots(d, func(slot *string, _ MRIDItem) {
-		if *slot == "" || seen[*slot] {
-			*slot = NewMRID()
+	for _, s := range mridSlots(d) {
+		if *s.slot == "" || seen[*s.slot] {
+			*s.slot = NewMRID()
 			changed = true
 		}
-		seen[*slot] = true
-	})
+		seen[*s.slot] = true
+	}
 	return changed
 }
 
@@ -135,5 +169,7 @@ func RenewMRIDs(d *Diagram) {
 	for i := range d.Connectors {
 		d.Connectors[i].FromMRID, d.Connectors[i].ToMRID = "", ""
 	}
-	mridSlots(d, func(slot *string, _ MRIDItem) { *slot = NewMRID() })
+	for _, s := range mridSlots(d) {
+		*s.slot = NewMRID()
+	}
 }
