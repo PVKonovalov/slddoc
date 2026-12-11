@@ -123,6 +123,14 @@ type MixedName struct {
 	Cyrillic string   `json:"cyrillic,omitempty"`
 }
 
+// NameMismatch is a designated element (its name starts with "=") whose name does not start with the designation of the
+// connection it belongs to, e.g. "=E1=H03-QA1" in connection =E1=H05 (it was moved with its name kept). Expected is the
+// designation of its connection.
+type NameMismatch struct {
+	Item     NameItem `json:"item"`
+	Expected string   `json:"expected"`
+}
+
 // NameReport is what CheckNames found.
 type NameReport struct {
 	// Conflicts are names that are not unique in their scope, by scope, then name.
@@ -131,15 +139,25 @@ type NameReport struct {
 	Unnamed []NameItem `json:"unnamed"`
 	// Mixed are the items whose name mixes the two alphabets, with or without a duplicate.
 	Mixed []MixedName `json:"mixed"`
+	// Mismatched are the designated elements whose name doesn't match their connection (DesignationMatches).
+	Mismatched []NameMismatch `json:"mismatched"`
+}
+
+// DesignationMatches reports whether name, a designation such as "=E1=H03-QA1", belongs to the function whose full
+// designation is designation ("=E1=H03"): it starts with it and a "-". A name that is not a designation (it doesn't
+// start with "=") always matches.
+func DesignationMatches(name, designation string) bool {
+	return !strings.HasPrefix(name, "=") || strings.HasPrefix(name, designation+"-")
 }
 
 // CheckNames checks that the name of every equipment item (an element with terminals or windings) is unique among the
 // items of its own function, or among those in no function (all of them in a diagram without functions), and that the
 // names of overhead and cable lines are unique among the lines; BusWork wires don't take part. Names are compared by
 // NameKey; an empty name is listed as Unnamed and never as a duplicate; a name mixing Latin and Cyrillic letters is
-// listed in Mixed whether or not it has a duplicate.
+// listed in Mixed whether or not it has a duplicate; a designated element whose name doesn't start with its
+// connection's designation is listed in Mismatched.
 func CheckNames(d *Diagram) NameReport {
-	rep := NameReport{Conflicts: []NameConflict{}, Unnamed: []NameItem{}, Mixed: []MixedName{}}
+	rep := NameReport{Conflicts: []NameConflict{}, Unnamed: []NameItem{}, Mixed: []MixedName{}, Mismatched: []NameMismatch{}}
 	type scope struct {
 		scope    string
 		function int
@@ -180,7 +198,13 @@ func CheckNames(d *Diagram) NameReport {
 		if e.Function != 0 && known[e.Function] {
 			sc = scope{NameScopeFunction, e.Function}
 		}
-		add(sc, NameItem{Kind: "element", ID: e.ID, Index: i, Class: string(e.Class), Name: e.Name})
+		it := NameItem{Kind: "element", ID: e.ID, Index: i, Class: string(e.Class), Name: e.Name}
+		if sc.scope == NameScopeFunction {
+			if want := FunctionDesignation(d.Functions, e.Function); !DesignationMatches(e.Name, want) {
+				rep.Mismatched = append(rep.Mismatched, NameMismatch{Item: it, Expected: want})
+			}
+		}
+		add(sc, it)
 	}
 	for i, c := range d.Connectors {
 		if c.Kind == KindOverheadLine || c.Kind == KindCableLine {

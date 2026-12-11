@@ -90,3 +90,22 @@ func TestCheckNamesWithoutFunctions(t *testing.T) {
 		t.Errorf("a function id that doesn't exist counts as none: %+v", rep.Conflicts)
 	}
 }
+
+func TestCheckNamesMismatchedConnection(t *testing.T) {
+	d := &Diagram{
+		Functions: []Function{{ID: 1, Kind: FunctionVoltageLevel, Code: "E", Number: 1}, {ID: 2, Parent: 1, Kind: "outgoingFeeder", Code: "H", Number: 5, Digits: 2}},
+		Elements: []Element{
+			breaker(10, "=E1=H05-QA1", 2), // matches
+			breaker(11, "=E1=H03-QA1", 2), // moved with its name kept
+			breaker(12, "QF7", 2),         // not designated: never a mismatch
+			breaker(13, "=E1=H03-QA2", 0), // in no connection: nothing to compare with
+		},
+	}
+	rep := CheckNames(d)
+	if len(rep.Mismatched) != 1 || rep.Mismatched[0].Item.ID != 11 || rep.Mismatched[0].Expected != "=E1=H05" {
+		t.Errorf("mismatched = %+v", rep.Mismatched)
+	}
+	if !DesignationMatches("=E1=H05-QA1", "=E1=H05") || DesignationMatches("=E1=H050-QA1", "=E1=H05") {
+		t.Error("DesignationMatches must compare whole segments")
+	}
+}

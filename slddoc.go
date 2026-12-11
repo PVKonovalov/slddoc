@@ -103,6 +103,7 @@ type (
 	NameConflict       = model.NameConflict
 	MixedName          = model.MixedName
 	NameReport         = model.NameReport
+	NameMismatch       = model.NameMismatch
 	MRIDChange         = model.MRIDChange
 	MRIDGroup          = model.MRIDGroup
 	MRIDItem           = model.MRIDItem
@@ -401,3 +402,8 @@ func CheckWindingOrder(d *Diagram) WindingOrderReport { return windingorder.Chec
 // ReorderWindings puts the windings of the transformers in ids (empty: all misordered ones) in descending voltage,
 // moving only data (each winding keeps its drawing Slot) and returns the number changed; see windingorder.Reorder.
 func ReorderWindings(d *Diagram, ids []int) int { return windingorder.Reorder(d, ids) }
+
+// DesignationMatches tells whether a designated name starts with its connection's designation.
+func DesignationMatches(name, designation string) bool {
+	return model.DesignationMatches(name, designation)
+}
