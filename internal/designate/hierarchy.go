@@ -33,6 +33,14 @@ type Hierarchy struct {
 	Differences []Difference     `json:"differences,omitempty"`
 }
 
+// helperClasses are the drawing helpers (junction and connection points, grounds, chassis, connectors): they follow the
+// connection they lie in but never make one.
+var helperClasses = map[model.Class]bool{
+	model.ClassJunctionPoint: true, model.ClassNonIntersection: true, model.ClassFork: true, model.ClassGround: true,
+	model.ClassChassis: true, model.ClassHalfChassis: true, model.ClassCableConnector: true, model.ClassCableJoint: true,
+	model.ClassConnectorPoint: true, model.ClassConnectorArrow: true, model.ClassTwoTerminalBox: true,
+}
+
 // BuildHierarchy works out d's voltage levels, busbar systems and connections from its topology and the types of its
 // elements. It never gives or changes an element name or label, and never moves an element that already has a
 // function or is pinned: it creates what is missing, assigns the elements without a function and fills the empty names
@@ -45,7 +53,7 @@ func BuildHierarchy(d *model.Diagram, opt Options) Hierarchy {
 	x.matchUnits()
 	for i := range x.d.Elements {
 		e := &x.d.Elements[i]
-		if x.code(e) == "" || x.fn(e.Function) != nil || e.Pinned {
+		if x.code(e) == "" || x.fn(e.Function) != nil || e.Pinned || helperClasses[e.Class] {
 			continue
 		}
 		if u := x.unitOf[e.ID]; u != nil && x.levels[u.comp] != nil {

@@ -213,3 +213,20 @@ func TestOwnerOfEnds_VoltageTransformerIsAnEndOnlyAlone(t *testing.T) {
 		t.Errorf("a VT on a line, and a busbar VT connection, are one connection each: %v", pool(h))
 	}
 }
+
+func TestBuildHierarchy_DrawingHelpersMakeNoConnection(t *testing.T) {
+	classOf["7"] = model.ClassJunctionPoint
+	opt := endOptions
+	opt.LetterCodes = maps.Clone(endOptions.LetterCodes)
+	opt.LetterCodes["7"] = "XJ"
+	b := newBuilder()
+	bus := b.busbar(0, 400, 100, 1, 100, 200)
+	b.element("7", 100, 100, 1, bus[0])
+	b.line(b.chain(bus[1], 200, 100, 1, "162", "41"), 1)
+	h := BuildHierarchy(b.d, opt)
+	for _, f := range h.Functions {
+		if f.Kind == model.FunctionOther {
+			t.Errorf("a junction point alone is no connection: %+v", f)
+		}
+	}
+}
