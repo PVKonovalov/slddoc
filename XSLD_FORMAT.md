@@ -385,7 +385,8 @@ deliberate change of an item's identity from a new item.
 </revision>
 ```
 
-Only the most recent revisions are kept (the editor keeps 200), so a record older than that is gone with its revision.
+The editor keeps the most recent 200 revisions and never trims one that holds `<mridChange>` children, so those
+records stay as long as the diagram does; plain revisions beyond the 200 are dropped, oldest first.
 
 ### 4.9 CIM identities — `mrid`
 
