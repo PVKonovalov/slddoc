@@ -95,6 +95,10 @@ type (
 	DuplicateGroup     = model.DuplicateGroup
 	DuplicateItem      = model.DuplicateItem
 	HeldMRID           = model.HeldMRID
+	NameItem           = model.NameItem
+	NameConflict       = model.NameConflict
+	MixedName          = model.MixedName
+	NameReport         = model.NameReport
 	MRIDChange         = model.MRIDChange
 	MRIDGroup          = model.MRIDGroup
 	MRIDItem           = model.MRIDItem
@@ -371,3 +375,17 @@ const (
 	SourceAtTerminal      = model.SourceAtTerminal
 	SourceBehindImpedance = model.SourceBehindImpedance
 )
+
+// CheckNames lists the equipment names that are not unique in their scope (bay, no bay, lines), the empty names and
+// the names mixing Latin and Cyrillic letters; see model.CheckNames.
+func CheckNames(d *Diagram) NameReport { return model.CheckNames(d) }
+
+// NameKey is what two names are compared by (trimmed, case-folded, Cyrillic lookalikes mapped to Latin).
+func NameKey(name string) string { return model.NameKey(name) }
+
+// LookalikeTable is the Cyrillic → Latin letter table NameKey uses.
+func LookalikeTable() map[rune]rune { return model.LookalikeTable() }
+
+// ToLatin and ToCyrillic rewrite a name in one alphabet; ok is false when a letter has no lookalike.
+func ToLatin(name string) (string, bool)    { return model.ToLatin(name) }
+func ToCyrillic(name string) (string, bool) { return model.ToCyrillic(name) }

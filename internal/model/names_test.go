@@ -1,0 +1,92 @@
+package model
+
+import "testing"
+
+func breaker(id int, name string, fn int) Element {
+	return Element{ID: id, Class: ClassBreaker, Name: name, Function: fn, Ports: []Port{{Name: "1"}, {Name: "2"}}}
+}
+
+func TestNameKey(t *testing.T) {
+	for _, tc := range [][2]string{
+		{"  QF  1 ", "qf 1"},
+		{"В-10", "b-10"},
+		{"B-10", "b-10"},
+		{"КМ1", "km1"},
+		{"Ж1", "ж1"},
+	} {
+		if got := NameKey(tc[0]); got != tc[1] {
+			t.Errorf("NameKey(%q) = %q, want %q", tc[0], got, tc[1])
+		}
+	}
+	if NameKey("В-10") != NameKey("b-10") {
+		t.Error("a Cyrillic and a Latin spelling must share a key")
+	}
+}
+
+func TestConvertAlphabets(t *testing.T) {
+	if l, ok := ToLatin("В-10А"); !ok || l != "B-10A" {
+		t.Errorf("ToLatin = %q %v", l, ok)
+	}
+	if _, ok := ToLatin("Ж-1"); ok {
+		t.Error("a letter without a lookalike must make ToLatin fail")
+	}
+	if c, ok := ToCyrillic("B-10A"); !ok || c != "В-10А" {
+		t.Errorf("ToCyrillic = %q %v", c, ok)
+	}
+	if _, ok := ToCyrillic("Q1"); ok {
+		t.Error("a Latin letter without a lookalike must make ToCyrillic fail")
+	}
+	if !MixesAlphabets("В-10B") || MixesAlphabets("B-10") || MixesAlphabets("В-10") {
+		t.Error("MixesAlphabets")
+	}
+}
+
+func TestCheckNames(t *testing.T) {
+	d := &Diagram{
+		Functions: []Function{{ID: 1, Kind: "bay", Code: "H", Number: 1}, {ID: 2, Kind: "bay", Code: "H", Number: 2}},
+		Elements: []Element{
+			breaker(1, "QF1", 1), breaker(2, "qf1 ", 1), // duplicate in bay 1 (case, spaces)
+			breaker(3, "QF1", 2),                       // same name in another bay: fine
+			breaker(4, "КМ1", 0), breaker(5, "KM1", 0), // Cyrillic/Latin lookalikes in no function
+			breaker(6, "", 2),    // unnamed
+			breaker(7, "Q7В", 2), // mixes alphabets, no duplicate
+			{ID: 8, Class: ClassBreaker, Name: "QF1", Function: 1}, // no ports: not equipment
+		},
+		Connectors: []Connector{
+			{ID: 20, Kind: KindOverheadLine, Name: "L1"}, {ID: 21, Kind: KindCableLine, Name: "l1"},
+			{ID: 22, Kind: KindBusWork, Name: "L1"}, {ID: 23, Kind: KindBusWork, Name: "L1"},
+		},
+	}
+	rep := CheckNames(d)
+	if len(rep.Conflicts) != 3 {
+		t.Fatalf("conflicts = %+v", rep.Conflicts)
+	}
+	byScope := map[string]NameConflict{}
+	for _, c := range rep.Conflicts {
+		byScope[c.Scope] = c
+	}
+	if c := byScope[NameScopeFunction]; c.Function != 1 || len(c.Items) != 2 || c.Items[0].ID != 1 || c.Designation == "" {
+		t.Errorf("bay conflict = %+v", c)
+	}
+	if c := byScope[NameScopeDiagram]; len(c.Items) != 2 || c.Items[0].Name != "КМ1" {
+		t.Errorf("diagram conflict = %+v", c)
+	}
+	if c := byScope[NameScopeLines]; len(c.Items) != 2 || c.Items[0].Kind != "connector" {
+		t.Errorf("lines conflict = %+v", c)
+	}
+	if len(rep.Unnamed) != 1 || rep.Unnamed[0].ID != 6 {
+		t.Errorf("unnamed = %+v", rep.Unnamed)
+	}
+	// КМ1 and Q7В: the first is all Cyrillic, so only the second mixes.
+	if len(rep.Mixed) != 1 || rep.Mixed[0].Item.ID != 7 || rep.Mixed[0].Latin != "Q7B" || rep.Mixed[0].Cyrillic != "" {
+		t.Errorf("mixed = %+v", rep.Mixed)
+	}
+}
+
+func TestCheckNamesWithoutFunctions(t *testing.T) {
+	d := &Diagram{Elements: []Element{breaker(1, "A", 0), breaker(2, "A", 0), breaker(3, "A", 9)}}
+	rep := CheckNames(d)
+	if len(rep.Conflicts) != 1 || len(rep.Conflicts[0].Items) != 3 || rep.Conflicts[0].Scope != NameScopeDiagram {
+		t.Errorf("a function id that doesn't exist counts as none: %+v", rep.Conflicts)
+	}
+}
