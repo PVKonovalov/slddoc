@@ -79,8 +79,6 @@ type Plan struct {
 	Rows      []Row            `json:"rows"`
 	Unplaced  []int            `json:"unplaced"`
 	Levels    []LevelMember    `json:"levels"`
-	// Decisions are the elements in scope whose connection the topology can't tell and no hand decision settled.
-	Decisions []Decision `json:"decisions,omitempty"`
 }
 
 var designationRe = regexp.MustCompile(`^(?:=[A-Z]+[0-9]+)+-([A-Z]+)([0-9]+)$`)
@@ -116,6 +114,8 @@ type unit struct {
 	fn          int
 	needed      bool
 	isolated    bool
+	// name is the name of the end a unit split off a part has (empty: the part's first named end gives it).
+	name string
 }
 
 type designator struct {
@@ -344,6 +344,7 @@ func (x *designator) buildUnits(parts []*part) {
 		x.units = append(x.units, u)
 	}
 	x.placeTransformers(parts)
+	x.splitByEnds(parts)
 	systems := map[int]*unit{}
 	var sections []*model.Element
 	for i := range x.d.Elements {
@@ -481,6 +482,9 @@ func (x *designator) plan() Plan {
 			target[e.ID] = e.Function
 			continue
 		}
+		if e.Pinned {
+			continue
+		}
 		u := x.unitOf[e.ID]
 		if u == nil || x.levels[u.comp] == nil {
 			unplaced = append(unplaced, e.ID)
@@ -497,22 +501,23 @@ func (x *designator) plan() Plan {
 	x.numberUnits()
 	for i := range x.d.Elements {
 		e := &x.d.Elements[i]
-		if _, ok := target[e.ID]; ok || x.code(e) == "" || !in(e.ID) {
+		if _, ok := target[e.ID]; ok || x.code(e) == "" || !in(e.ID) || e.Pinned {
 			continue
 		}
 		if u := x.unitOf[e.ID]; u != nil && u.fn != 0 {
 			target[e.ID] = u.fn
 		}
 	}
-	return Plan{Functions: x.fs, Rows: x.number(target, in), Unplaced: unplaced, Levels: x.levelMembers(target, in), Decisions: x.decisions(in)}
+	return Plan{Functions: x.fs, Rows: x.number(target, in), Unplaced: unplaced, Levels: x.levelMembers(target, in, false)}
 }
 
 // levelMembers returns the elements in scope (in) with no target unit whose component's voltage level has a function.
-func (x *designator) levelMembers(target map[int]int, in func(int) bool) []LevelMember {
+// A pinned element without a function (the user decided: in no connection) is left out unless pinned is set.
+func (x *designator) levelMembers(target map[int]int, in func(int) bool, pinned bool) []LevelMember {
 	var out []LevelMember
 	for i := range x.d.Elements {
 		e := &x.d.Elements[i]
-		if _, ok := target[e.ID]; ok || !in(e.ID) {
+		if _, ok := target[e.ID]; ok || !in(e.ID) || e.Pinned && !pinned {
 			continue
 		}
 		if l := x.levels[x.compOf(e)]; l != nil && l.fn != 0 {
@@ -867,4 +872,68 @@ func (x *designator) distOf(id int) int {
 		return d
 	}
 	return math.MaxInt32
+}
+
+// splitByEnds gives each connection end of a part with several ends a unit of its own, holding the end and the elements
+// on its own branch (ownerOfEnds). The elements nobody owns (a shared run, the middle breaker of a diameter) belong to
+// no unit. A part with one end keeps its single unit.
+func (x *designator) splitByEnds(parts []*part) {
+	for j, p := range parts {
+		if len(p.ends) < 2 || len(x.units) <= j || x.units[j] != p.unit || p.unit.isolated {
+			continue
+		}
+		whole := p.unit
+		owner := x.ownerOfEnds(p)
+		units := make([]*unit, len(p.ends))
+		for i, end := range p.ends {
+			kind, guessed := x.classifyEnd(p, end)
+			u := &unit{kind: kind, guessed: guessed, comp: p.comp, at: p.at, name: x.endRefName(end)}
+			if end.element != 0 {
+				u.at = position(x.g.elements[end.element])
+				if isTransformer(x.g.elements[end.element].Class) {
+					u.transformer = end.element
+					u.hv = slices.Contains(whole.members, end.element)
+				}
+			}
+			units[i] = u
+		}
+		for _, id := range whole.members {
+			if i, ok := owner[id]; ok {
+				units[i].members = append(units[i].members, id)
+				x.unitOf[id] = units[i]
+			} else {
+				delete(x.unitOf, id)
+			}
+		}
+		whole.members, whole.transformer, whole.hv = nil, 0, false
+		p.unit = nil
+		x.units = append(x.units, units...)
+	}
+}
+
+// classifyEnd is the kind of connection a single end makes, and whether it is a guess.
+func (x *designator) classifyEnd(p *part, end endRef) (model.FunctionKind, bool) {
+	if end.element != 0 {
+		e := x.g.elements[end.element]
+		switch {
+		case isTransformer(e.Class):
+			return model.FunctionTransformer, false
+		case e.Class == model.ClassGenerator || e.Class == model.ClassSynchronousCompensator:
+			return model.FunctionGenerator, false
+		case e.Class == model.ClassNetworkInfeed || sourceCIM[e.CIM]:
+			return model.FunctionIncomingFeeder, false
+		case e.Class == model.ClassLoad || e.Class == model.ClassSynchronousMotor:
+			return model.FunctionOutgoingFeeder, false
+		case e.Class == model.ClassVoltageTransformer:
+			return model.FunctionMeasuring, false
+		}
+		return model.FunctionOther, false
+	}
+	if c := x.g.conns[end.connector]; c != nil && c.Kind == model.KindLinkToObject && c.CIM == "EnergySource" {
+		return model.FunctionIncomingFeeder, false
+	}
+	if l := x.levels[p.comp]; l != nil && l.kv > 0 && l.kv >= x.networkMaxKV(l.network) {
+		return model.FunctionIncomingFeeder, true
+	}
+	return model.FunctionOutgoingFeeder, true
 }

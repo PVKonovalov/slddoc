@@ -220,7 +220,7 @@ decorative shape (rectangle, line, table, ...).
 | `cim` | string | no | The CIM class the element exports as, when its class allows more than one (see §7.1); absent = the default |
 | `mrid` | string | no | The item's identity: the `IdentifiedObject.mRID` of the CIM equipment it was imported from, else a UUID v7 the editor assigned (see §4.9) |
 | `function` | id → `function` | no | The connection it belongs to (0 = none, see §4.11) |
-| `pinned` | bool | no | `true`: the `function` assignment was made by hand (the editor's tree panel, Properties, or a decision in Enumerate). Designate never moves the element to another connection and never lists it as undecided; absent = decided by topology |
+| `pinned` | bool | no | `true`: the `function` assignment was made by hand (the editor's hierarchy tree or Properties). Designate and BuildHierarchy never move the element to another connection; without a `function` it means "in no connection" (see §4.11); absent = decided by topology |
 
 **Children**
 
@@ -518,12 +518,16 @@ function `name`s. Reference designations (`=E1=H03-QA1`) are a separate, optiona
 hierarchy that exists. A diagram uses designations when `<editor designationFormat>` is set (written when they are
 assigned).
 
-**Pinned and undecided.** Designate decides a connection from the topology. Where it can't (a part holding more than
-one connection end: two lines, a line and a transformer, a load and a line, ...; or an element between two ends, such
-as the middle breaker of a breaker-and-a-half diameter) it lists the elements as decisions (`Plan.Decisions`, reason
-`multipleEnds` or `sharedBetweenEnds`) instead of silently choosing. A decision the user makes sets `function` and
-`pinned="true"` on the element; a pinned element decides only itself, so its neighbours stay undecided.
+**Own branch and the pool.** In a part holding more than one connection end (two lines, a line and a transformer, a
+load and a line, the banks of a filter group, ...) an element belongs to the end whose own branch it lies on: between
+the end and the first junction another end's path joins. The elements that serve several ends (a shared run, the middle
+breaker of a breaker-and-a-half diameter) belong to none and stay unassigned: the *pool* (`Hierarchy.Pool` per voltage
+level, `Hierarchy.Unplaced` in no level). The user distributes the pool by hand.
 
+**Pinned.** `pinned="true"` on an element means the user placed it. With a `function` it is a hand assignment that
+Designate and BuildHierarchy never move. **Without a `function` it means the user decided: in no connection**: it stays
+in the pool, and neither BuildHierarchy nor Designate assigns it (releasing the pin lets the next build do so). A pinned
+element decides only itself; its neighbours are not affected.
 
 The transformer itself belongs to the unit on its higher-voltage side.
 

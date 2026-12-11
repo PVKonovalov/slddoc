@@ -1,7 +1,6 @@
 package designate
 
 import (
-	"slices"
 	"testing"
 
 	"github.com/PVKonovalov/slddoc/internal/model"
@@ -101,19 +100,6 @@ func TestBuildHierarchy_NeverMovesAssigned(t *testing.T) {
 		if d.Element == moved.ID {
 			t.Errorf("a pinned element is a decision, not a difference: %+v", d)
 		}
-	}
-}
-
-func TestBuildHierarchy_LeavesUndecidedUnassigned(t *testing.T) {
-	b, qa1, qa2, qa3 := diameter()
-	h := BuildHierarchy(b.d, testOptions)
-	for _, a := range h.Assign {
-		if slices.Contains([]int{qa1, qa2, qa3}, a.Element) {
-			t.Errorf("an undecided element stays unassigned: %+v", a)
-		}
-	}
-	if len(h.Decisions) != 3 {
-		t.Errorf("decisions = %+v", h.Decisions)
 	}
 }
 

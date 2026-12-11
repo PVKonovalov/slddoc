@@ -22,46 +22,39 @@ type Difference struct {
 }
 
 // Hierarchy is BuildHierarchy's result: the whole function list (new functions have negative ids, for the caller to
-// replace), the elements that get a function, the equipment in no voltage level, the elements the topology can't
-// place (left unassigned) and where the proposal differs from the functions already saved.
+// replace), the elements that get a function, the unassigned pool (Pool: the elements in a voltage level that belong to
+// no connection, a shared run, a diameter's middle breaker, or a pinned element the user left in no connection;
+// Unplaced: the same in no voltage level) and where the proposal differs from the functions already saved.
 type Hierarchy struct {
 	Functions   []model.Function `json:"functions"`
 	Assign      []Assignment     `json:"assign"`
+	Pool        []Assignment     `json:"pool"`
 	Unplaced    []int            `json:"unplaced"`
-	Decisions   []Decision       `json:"decisions,omitempty"`
 	Differences []Difference     `json:"differences,omitempty"`
 }
 
 // BuildHierarchy works out d's voltage levels, busbar systems and connections from its topology and the types of its
 // elements. It never gives or changes an element name or label, and never moves an element that already has a
-// function: it creates what is missing, assigns the elements without a function (not the undecided ones, and not
-// pinned ones, which have one) and fills the empty names of functions from their end elements. d is not changed.
+// function or is pinned: it creates what is missing, assigns the elements without a function and fills the empty names
+// of functions from their end elements. An element only on one connection end's own branch belongs to that end;
+// the elements that serve several ends stay in the pool. d is not changed.
 func BuildHierarchy(d *model.Diagram, opt Options) Hierarchy {
 	x := newDesignator(d, opt, true)
 	in := func(int) bool { return true }
 	x.matchLevels()
 	x.matchUnits()
-	decisions := x.decisions(in)
-	undecided := map[int]bool{}
-	for _, dec := range decisions {
-		undecided[dec.Element] = true
-	}
-	var unplaced []int
 	for i := range x.d.Elements {
 		e := &x.d.Elements[i]
-		if x.code(e) == "" || x.fn(e.Function) != nil || undecided[e.ID] {
+		if x.code(e) == "" || x.fn(e.Function) != nil || e.Pinned {
 			continue
 		}
-		if u := x.unitOf[e.ID]; u == nil || x.levels[u.comp] == nil {
-			unplaced = append(unplaced, e.ID)
-			continue
-		} else {
+		if u := x.unitOf[e.ID]; u != nil && x.levels[u.comp] != nil {
 			u.needed = true
 		}
 	}
 	x.numberLevels()
 	x.numberUnits()
-	h := Hierarchy{Unplaced: unplaced, Decisions: decisions}
+	h := Hierarchy{}
 	settled := map[int]int{}
 	for i := range x.d.Elements {
 		e := &x.d.Elements[i]
@@ -76,8 +69,7 @@ func BuildHierarchy(d *model.Diagram, opt Options) Hierarchy {
 			}
 			continue
 		}
-		if undecided[e.ID] {
-			settled[e.ID] = 0
+		if e.Pinned {
 			continue
 		}
 		if u != nil && u.fn != 0 {
@@ -85,8 +77,16 @@ func BuildHierarchy(d *model.Diagram, opt Options) Hierarchy {
 			h.Assign = append(h.Assign, Assignment{Element: e.ID, Function: u.fn})
 		}
 	}
-	for _, m := range x.levelMembers(settled, in) {
-		h.Assign = append(h.Assign, Assignment{Element: m.Element, Function: m.Function})
+	inLevel := map[int]bool{}
+	for _, m := range x.levelMembers(settled, in, true) {
+		h.Pool = append(h.Pool, Assignment{Element: m.Element, Function: m.Function})
+		inLevel[m.Element] = true
+	}
+	for i := range x.d.Elements {
+		e := &x.d.Elements[i]
+		if _, ok := settled[e.ID]; !ok && x.code(e) != "" && !inLevel[e.ID] {
+			h.Unplaced = append(h.Unplaced, e.ID)
+		}
 	}
 	x.fillNames()
 	h.Functions = x.fs
@@ -100,19 +100,23 @@ func (x *designator) elementName(id int) string {
 	return ""
 }
 
-// endName is the name of the first named end of p: a transformer, a line, or an element of an end class.
+// endRefName is the name of a connection end: its transformer, element or line.
+func (x *designator) endRefName(end endRef) string {
+	switch {
+	case end.element != 0:
+		return x.elementName(end.element)
+	case end.connector != 0:
+		if c := x.g.conns[end.connector]; c != nil {
+			return strings.TrimSpace(c.Name)
+		}
+	}
+	return ""
+}
+
+// endName is the name of the first named end of p.
 func (x *designator) endName(p *part) string {
 	for _, end := range p.ends {
-		name := ""
-		switch {
-		case end.element != 0:
-			name = x.elementName(end.element)
-		case end.connector != 0:
-			if c := x.g.conns[end.connector]; c != nil {
-				name = strings.TrimSpace(c.Name)
-			}
-		}
-		if name != "" {
+		if name := x.endRefName(end); name != "" {
 			return name
 		}
 	}
@@ -133,6 +137,7 @@ func (x *designator) fillNames() {
 		}
 	}
 	for _, u := range x.units {
+		set(u.fn, u.name)
 		if u.fn != 0 && u.kind == model.FunctionBusbar && len(u.members) > 0 {
 			set(u.fn, x.elementName(u.members[0]))
 		}

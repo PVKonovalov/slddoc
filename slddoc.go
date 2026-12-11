@@ -67,19 +67,12 @@ type (
 	DesignateOptions = designate.Options
 	DesignationPlan  = designate.Plan
 	DesignationRow   = designate.Row
-	Decision         = designate.Decision
 	Hierarchy        = designate.Hierarchy
 	Assignment       = designate.Assignment
 	Difference       = designate.Difference
-	DecisionReason   = designate.DecisionReason
 	LevelMember      = designate.LevelMember
 	UnitCode         = designate.UnitCode
 	VoltageCode      = designate.VoltageCode
-)
-
-const (
-	DecisionMultipleEnds      = designate.DecisionMultipleEnds
-	DecisionSharedBetweenEnds = designate.DecisionSharedBetweenEnds
 )
 
 // DefaultEndClasses are the element classes a connection exists for (lines always are).
