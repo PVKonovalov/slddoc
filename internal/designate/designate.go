@@ -32,6 +32,7 @@ type UnitCode struct {
 //   - VoltageLevels: voltage level letters, ascending by MaxKV; a level matching none gets FallbackVoltageCode.
 //   - Units: each unit kind's code.
 //   - Scope: the element ids to designate; empty means all.
+//   - EndClasses: the element classes a connection exists for (nil: DefaultEndClasses); a line connector always is.
 //   - Renumber: renumber every element in scope (and, for the whole diagram, every unit) instead of only the ones
 //     without a designation.
 //   - UniqueNumbers: number each letter code across the whole diagram, not per unit, so the product part alone
@@ -43,6 +44,7 @@ type Options struct {
 	FallbackVoltageCode string
 	Units               map[model.FunctionKind]UnitCode
 	Scope               []int
+	EndClasses          []model.Class
 	Renumber            bool
 	UniqueNumbers       bool
 	Grid                float64
@@ -77,6 +79,8 @@ type Plan struct {
 	Rows      []Row            `json:"rows"`
 	Unplaced  []int            `json:"unplaced"`
 	Levels    []LevelMember    `json:"levels"`
+	// Decisions are the elements in scope whose connection the topology can't tell and no hand decision settled.
+	Decisions []Decision `json:"decisions,omitempty"`
 }
 
 var designationRe = regexp.MustCompile(`^(?:=[A-Z]+[0-9]+)+-([A-Z]+)([0-9]+)$`)
@@ -128,6 +132,7 @@ type designator struct {
 	byID   map[int]int
 	nextID int
 	full   bool
+	parts  []*part
 }
 
 // Designate proposes designations for d's equipment (see Options); d is not changed.
@@ -139,9 +144,9 @@ func Designate(d *model.Diagram, opt Options) Plan {
 	x.full = opt.Renumber && len(opt.Scope) == 0
 	x.g = newGraph(d)
 	x.comps = x.g.components()
-	parts := buildParts(x.g, x.comps, x.tol)
+	x.parts = buildParts(x.g, x.comps, x.tol, endClassSet(opt.EndClasses))
 	x.buildLevels()
-	x.buildUnits(parts)
+	x.buildUnits(x.parts)
 	x.fs = slices.Clone(d.Functions)
 	for i, f := range x.fs {
 		x.byID[f.ID] = i
@@ -326,6 +331,7 @@ func (x *designator) buildUnits(parts []*part) {
 		if len(p.transformers) > 0 {
 			u.transformer = p.transformers[0]
 		}
+		p.unit = u
 		x.units = append(x.units, u)
 	}
 	x.placeTransformers(parts)
@@ -489,7 +495,7 @@ func (x *designator) plan() Plan {
 			target[e.ID] = u.fn
 		}
 	}
-	return Plan{Functions: x.fs, Rows: x.number(target, in), Unplaced: unplaced, Levels: x.levelMembers(target, in)}
+	return Plan{Functions: x.fs, Rows: x.number(target, in), Unplaced: unplaced, Levels: x.levelMembers(target, in), Decisions: x.decisions(in)}
 }
 
 // levelMembers returns the elements in scope (in) with no target unit whose component's voltage level has a function.
@@ -667,6 +673,11 @@ func (x *designator) numberUnits() {
 			}
 		}
 		c := x.unitCode(kind)
+		pinned := u.fn != 0 && x.fn(u.fn).Pinned
+		if pinned {
+			f := x.fn(u.fn)
+			kind, guessed, c = f.Kind, false, UnitCode{Code: f.Code, Digits: f.Digits}
+		}
 		num := 0
 		if kind == model.FunctionTransformer && u.transformer != 0 {
 			num = tnum[u.transformer]
@@ -674,7 +685,7 @@ func (x *designator) numberUnits() {
 		} else {
 			num = n.next(parent, c.Code)
 		}
-		f := model.Function{Parent: parent, Kind: kind, Code: c.Code, Number: num, Digits: c.Digits, Guessed: guessed}
+		f := model.Function{Parent: parent, Kind: kind, Code: c.Code, Number: num, Digits: c.Digits, Guessed: guessed, Pinned: pinned}
 		if u.fn != 0 {
 			f.ID, f.Pair = u.fn, x.fn(u.fn).Pair
 			*x.fn(u.fn) = f

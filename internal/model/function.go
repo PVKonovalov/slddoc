@@ -42,6 +42,8 @@ type Function struct {
 	Pair int `xml:"pair,attr,omitempty" json:"pair,omitempty"`
 	// Guessed marks a feeder whose incoming/outgoing kind was guessed and not yet confirmed.
 	Guessed bool `xml:"guessed,attr,omitempty" json:"guessed,omitempty"`
+	// Pinned marks a function created or edited by hand: Designate never deletes it and keeps its kind and code.
+	Pinned bool `xml:"pinned,attr,omitempty" json:"pinned,omitempty"`
 }
 
 // Own returns f's own designation part, e.g. "=H03".

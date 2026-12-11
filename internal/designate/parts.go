@@ -17,6 +17,14 @@ type part struct {
 	at           model.Point
 	hasAt        bool
 	comp         int
+	ends         []endRef
+	unit         *unit
+}
+
+// endRef is a connection end a part meets: a line connector or a transformer, or an element of an end class.
+type endRef struct {
+	nodes   []int
+	element int
 }
 
 type partBuilder struct {
@@ -25,15 +33,17 @@ type partBuilder struct {
 	partOf   map[int]*part
 	seenNode map[int]bool
 	parts    []*part
+	// endClasses are the classes of elements a connection exists for.
+	endClasses map[model.Class]bool
 }
 
 type step struct {
-	node, element, dist int
+	node, element, dist, via int
 }
 
 // buildParts traces from every busbar connection point outward, then from the equipment no such trace reached.
-func buildParts(g *graph, comps unionFind, tol float64) []*part {
-	b := &partBuilder{g: g, comps: comps, partOf: map[int]*part{}, seenNode: map[int]bool{}}
+func buildParts(g *graph, comps unionFind, tol float64, endClasses map[model.Class]bool) []*part {
+	b := &partBuilder{g: g, comps: comps, partOf: map[int]*part{}, seenNode: map[int]bool{}, endClasses: endClasses}
 	var busbars []*model.Element
 	for i := range g.d.Elements {
 		if e := &g.d.Elements[i]; e.Class == model.ClassBusBarSection {
@@ -90,6 +100,7 @@ func (b *partBuilder) trace(start step, from int) {
 			if isTransformer(e.Class) {
 				if !slices.Contains(p.transformers, e.ID) {
 					p.transformers = append(p.transformers, e.ID)
+					p.ends = append(p.ends, endRef{nodes: []int{s.via}, element: e.ID})
 					p.dist[e.ID] = s.dist
 				}
 				continue
@@ -124,6 +135,7 @@ func (b *partBuilder) trace(start step, from int) {
 		for _, w := range b.g.wires[s.node] {
 			if w.line {
 				p.lines++
+				p.ends = append(p.ends, endRef{nodes: []int{s.node}})
 				if c := b.g.conns[w.id]; c != nil && c.Kind == model.KindLinkToObject && c.CIM == "EnergySource" {
 					p.sourceLinks++
 				}
@@ -132,11 +144,20 @@ func (b *partBuilder) trace(start step, from int) {
 			queue = append(queue, step{node: w.other, dist: s.dist})
 		}
 		for _, e := range b.g.at[s.node] {
-			queue = append(queue, step{element: e.ID, dist: s.dist})
+			queue = append(queue, step{element: e.ID, dist: s.dist, via: s.node})
 		}
 	}
 	if len(p.elements) == 0 && len(p.transformers) == 0 {
 		return
+	}
+	for _, id := range p.elements {
+		if e := b.g.elements[id]; b.endClasses[e.Class] {
+			ref := endRef{element: id}
+			for _, port := range e.Ports {
+				ref.nodes = append(ref.nodes, port.Node)
+			}
+			p.ends = append(p.ends, ref)
+		}
 	}
 	if !p.hasAt && len(p.elements) > 0 {
 		p.at = position(b.g.elements[p.elements[0]])

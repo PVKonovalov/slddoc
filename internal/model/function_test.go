@@ -12,11 +12,11 @@ func TestFunctionsRoundTrip(t *testing.T) {
 		Width: 100, Height: 100,
 		Editor:         &EditorSettings{DesignationFormat: DesignationShort, DesignationLayer: 9},
 		VoltageClasses: []VoltageClass{{ID: 1, Name: "110 kV", Color: "#ff0000"}},
-		Elements:       []Element{{ID: 5, Class: ClassBreaker, Shape: "41", Name: "=E1=H03-QA1", Function: 12}},
+		Elements:       []Element{{ID: 5, Class: ClassBreaker, Shape: "41", Name: "=E1=H03-QA1", Function: 12, Pinned: true}},
 		Functions: []Function{
 			{ID: 11, Kind: FunctionVoltageLevel, Code: "E", Number: 1, Voltage: 1},
 			{ID: 12, Parent: 11, Kind: FunctionOutgoingFeeder, Code: "H", Number: 3, Digits: 2, Guessed: true},
-			{ID: 13, Parent: 11, Kind: FunctionTransformer, Code: "T", Number: 1, Pair: 14},
+			{ID: 13, Parent: 11, Kind: FunctionTransformer, Code: "T", Number: 1, Pair: 14, Pinned: true},
 		},
 	}
 	var buf bytes.Buffer
@@ -26,7 +26,7 @@ func TestFunctionsRoundTrip(t *testing.T) {
 	xml := buf.String()
 	for _, want := range []string{
 		`<function id="12" parent="11" kind="outgoingFeeder" code="H" number="3" digits="2" guessed="true"/>`,
-		`function="12"`, `designationFormat="short"`, `designationLayer="9"`,
+		`function="12"`, `pinned="true"`, `pair="14" pinned="true"/>`, `designationFormat="short"`, `designationLayer="9"`,
 	} {
 		if !strings.Contains(xml, want) {
 			t.Errorf("saved XML lacks %s", want)
@@ -36,7 +36,7 @@ func TestFunctionsRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(got.Functions, d.Functions) || got.Elements[0].Function != 12 || *got.Editor != *d.Editor {
+	if !reflect.DeepEqual(got.Functions, d.Functions) || got.Elements[0].Function != 12 || !got.Elements[0].Pinned || *got.Editor != *d.Editor {
 		t.Errorf("round trip lost functions: %+v", got.Functions)
 	}
 }

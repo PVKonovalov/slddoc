@@ -219,7 +219,8 @@ decorative shape (rectangle, line, table, ...).
 | `span` | number | no | Lead shapes only (breakers 41, load-break switch 42, disconnectors 71/162, 163, 164, 166, fuse 203, 399 — `HasLeads`): distance between the two terminals in diagram units. The leads are drawn out to ±`span`/2 along the local y axis; the body keeps its size step. 0 = the library's spacing at that step. Extract reads it from the two port points |
 | `cim` | string | no | The CIM class the element exports as, when its class allows more than one (see §7.1); absent = the default |
 | `mrid` | string | no | The item's identity: the `IdentifiedObject.mRID` of the CIM equipment it was imported from, else a UUID v7 the editor assigned (see §4.9) |
-| `function` | id → `function` | no | The functional unit it belongs to (0 = none, see §4.11) |
+| `function` | id → `function` | no | The connection it belongs to (0 = none, see §4.11) |
+| `pinned` | bool | no | `true`: the `function` assignment was made by hand (the editor's tree panel, Properties, or a decision in Enumerate). Designate never moves the element to another connection and never lists it as undecided; absent = decided by topology |
 
 **Children**
 
@@ -507,6 +508,14 @@ IEC 81346-2 letter code and its number within the unit per letter code, e.g. `=E
 | `voltage` | id → `class` | no | A voltage level's voltage class |
 | `pair` | id → `function` | no | A transformer unit's unit on the transformer's other side (the lower sides point to the higher one, the higher one to its first lower side), so they read as one transformer |
 | `guessed` | bool | no | A feeder whose incoming/outgoing kind was guessed and not yet confirmed |
+| `pinned` | bool | no | `true`: created or edited by hand (kind, code, number, merge). Designate never deletes it and keeps its kind and code; it may renumber it. Confirming a `guessed` feeder clears `guessed` only |
+
+**Pinned and undecided.** Designate decides a connection from the topology. Where it can't (a part holding more than
+one connection end: two lines, a line and a transformer, a load and a line, ...; or an element between two ends, such
+as the middle breaker of a breaker-and-a-half diameter) it lists the elements as decisions (`Plan.Decisions`, reason
+`multipleEnds` or `sharedBetweenEnds`) instead of silently choosing. A decision the user makes sets `function` and
+`pinned="true"` on the element; a pinned element decides only itself, so its neighbours stay undecided.
+
 
 The transformer itself belongs to the unit on its higher-voltage side.
 

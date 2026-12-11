@@ -1034,6 +1034,9 @@ type Element struct {
 	MRID string `xml:"mrid,attr,omitempty" json:"mrid,omitempty"`
 	// Function references the Function (unit) the element belongs to; 0: none.
 	Function int `xml:"function,attr,omitempty" json:"function,omitempty"`
+	// Pinned marks a Function assignment made by hand: Designate never moves the element to another function and
+	// never lists it as undecided.
+	Pinned bool `xml:"pinned,attr,omitempty" json:"pinned,omitempty"`
 
 	// Precision is the number of decimal places of a shown value.
 	Precision int `xml:"precision,attr,omitempty" json:"precision,omitempty"`

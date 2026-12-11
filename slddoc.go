@@ -67,10 +67,20 @@ type (
 	DesignateOptions = designate.Options
 	DesignationPlan  = designate.Plan
 	DesignationRow   = designate.Row
+	Decision         = designate.Decision
+	DecisionReason   = designate.DecisionReason
 	LevelMember      = designate.LevelMember
 	UnitCode         = designate.UnitCode
 	VoltageCode      = designate.VoltageCode
 )
+
+const (
+	DecisionMultipleEnds      = designate.DecisionMultipleEnds
+	DecisionSharedBetweenEnds = designate.DecisionSharedBetweenEnds
+)
+
+// DefaultEndClasses are the element classes a connection exists for (lines always are).
+var DefaultEndClasses = designate.DefaultEndClasses
 
 func Designate(d *Diagram, opt DesignateOptions) DesignationPlan { return designate.Designate(d, opt) }
 
