@@ -92,6 +92,8 @@ type (
 	BindingKind        = model.BindingKind
 	BindingStatus      = model.BindingStatus
 	DeletedBinding     = model.DeletedBinding
+	DuplicateGroup     = model.DuplicateGroup
+	DuplicateItem      = model.DuplicateItem
 	MRIDGroup          = model.MRIDGroup
 	MRIDItem           = model.MRIDItem
 	Class              = model.Class

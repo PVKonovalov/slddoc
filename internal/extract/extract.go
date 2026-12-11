@@ -28,6 +28,9 @@ type Report struct {
 	// whose geometry didn't parse (e.g. a transformer with other than two
 	// windings).
 	Failed []string
+	// DuplicateIDs lists the ids the source gave to several items (a Powerflow arrow and its reading share one, say)
+	// with the id each holder was given, the first keeping its own.
+	DuplicateIDs []model.DuplicateGroup
 }
 
 // elementDataTypes are the xsde2svg ObjectType codes this package's v1
@@ -1056,7 +1059,10 @@ func Extract(raw []byte, source string, voltageHints map[string]string) (*model.
 	// itself knows nothing about and would otherwise silently clobber.
 	d.Labels = append(d.Labels, matchLabels(d, labelNodes)...)
 
+	duplicateIDs := model.DuplicateIDs(d)
 	nextSynthID = model.AssignUniqueIDs(d, nextSynthID)
+	model.FillNewIDs(d, duplicateIDs)
+	report.DuplicateIDs = duplicateIDs
 	if nextSynthID-1 > d.LastID {
 		d.LastID = nextSynthID - 1
 	}
