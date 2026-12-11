@@ -15,7 +15,7 @@ func TestFunctionsRoundTrip(t *testing.T) {
 		Elements:       []Element{{ID: 5, Class: ClassBreaker, Shape: "41", Name: "=E1=H03-QA1", Function: 12, Pinned: true}},
 		Functions: []Function{
 			{ID: 11, Kind: FunctionVoltageLevel, Code: "E", Number: 1, Voltage: 1},
-			{ID: 12, Parent: 11, Kind: FunctionOutgoingFeeder, Code: "H", Number: 3, Digits: 2, Guessed: true},
+			{ID: 12, Parent: 11, Kind: FunctionOutgoingFeeder, Code: "H", Number: 3, Digits: 2, Guessed: true, Name: "Line A"},
 			{ID: 13, Parent: 11, Kind: FunctionTransformer, Code: "T", Number: 1, Pair: 14, Pinned: true},
 		},
 	}
@@ -25,7 +25,7 @@ func TestFunctionsRoundTrip(t *testing.T) {
 	}
 	xml := buf.String()
 	for _, want := range []string{
-		`<function id="12" parent="11" kind="outgoingFeeder" code="H" number="3" digits="2" guessed="true"/>`,
+		`<function id="12" parent="11" kind="outgoingFeeder" code="H" number="3" digits="2" guessed="true" name="Line A"/>`,
 		`function="12"`, `pinned="true"`, `pair="14" pinned="true"/>`, `designationFormat="short"`, `designationLayer="9"`,
 	} {
 		if !strings.Contains(xml, want) {

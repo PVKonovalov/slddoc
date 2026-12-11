@@ -23,8 +23,9 @@ type part struct {
 
 // endRef is a connection end a part meets: a line connector or a transformer, or an element of an end class.
 type endRef struct {
-	nodes   []int
-	element int
+	nodes     []int
+	element   int
+	connector int
 }
 
 type partBuilder struct {
@@ -135,7 +136,7 @@ func (b *partBuilder) trace(start step, from int) {
 		for _, w := range b.g.wires[s.node] {
 			if w.line {
 				p.lines++
-				p.ends = append(p.ends, endRef{nodes: []int{s.node}})
+				p.ends = append(p.ends, endRef{nodes: []int{s.node}, connector: w.id})
 				if c := b.g.conns[w.id]; c != nil && c.Kind == model.KindLinkToObject && c.CIM == "EnergySource" {
 					p.sourceLinks++
 				}

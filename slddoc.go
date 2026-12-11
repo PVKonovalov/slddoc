@@ -68,6 +68,9 @@ type (
 	DesignationPlan  = designate.Plan
 	DesignationRow   = designate.Row
 	Decision         = designate.Decision
+	Hierarchy        = designate.Hierarchy
+	Assignment       = designate.Assignment
+	Difference       = designate.Difference
 	DecisionReason   = designate.DecisionReason
 	LevelMember      = designate.LevelMember
 	UnitCode         = designate.UnitCode
@@ -81,6 +84,11 @@ const (
 
 // DefaultEndClasses are the element classes a connection exists for (lines always are).
 var DefaultEndClasses = designate.DefaultEndClasses
+
+// BuildHierarchy proposes d's functional hierarchy from its topology; it never names or renames anything.
+func BuildHierarchy(d *Diagram, opt DesignateOptions) Hierarchy {
+	return designate.BuildHierarchy(d, opt)
+}
 
 func Designate(d *Diagram, opt DesignateOptions) DesignationPlan { return designate.Designate(d, opt) }
 

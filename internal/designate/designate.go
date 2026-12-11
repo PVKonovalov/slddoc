@@ -132,16 +132,22 @@ type designator struct {
 	byID   map[int]int
 	nextID int
 	full   bool
+	build  bool
 	parts  []*part
 }
 
 // Designate proposes designations for d's equipment (see Options); d is not changed.
 func Designate(d *model.Diagram, opt Options) Plan {
-	x := &designator{d: d, opt: opt, tol: opt.Grid / 2, unitOf: map[int]*unit{}, dist: map[int]int{}, byID: map[int]int{}}
+	x := newDesignator(d, opt, false)
+	return x.plan()
+}
+
+func newDesignator(d *model.Diagram, opt Options, build bool) *designator {
+	x := &designator{d: d, opt: opt, tol: opt.Grid / 2, unitOf: map[int]*unit{}, dist: map[int]int{}, byID: map[int]int{}, build: build}
 	if x.tol <= 0 {
 		x.tol = 5
 	}
-	x.full = opt.Renumber && len(opt.Scope) == 0
+	x.full = opt.Renumber && len(opt.Scope) == 0 && !build
 	x.g = newGraph(d)
 	x.comps = x.g.components()
 	x.parts = buildParts(x.g, x.comps, x.tol, endClassSet(opt.EndClasses))
@@ -151,12 +157,15 @@ func Designate(d *model.Diagram, opt Options) Plan {
 	for i, f := range x.fs {
 		x.byID[f.ID] = i
 	}
-	return x.plan()
+	return x
 }
 
 func (x *designator) code(e *model.Element) string {
 	if len(e.Ports) == 0 {
 		return ""
+	}
+	if x.build {
+		return "-"
 	}
 	return x.opt.LetterCodes[e.Shape]
 }

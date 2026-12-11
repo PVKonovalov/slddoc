@@ -42,6 +42,9 @@ type Function struct {
 	Pair int `xml:"pair,attr,omitempty" json:"pair,omitempty"`
 	// Guessed marks a feeder whose incoming/outgoing kind was guessed and not yet confirmed.
 	Guessed bool `xml:"guessed,attr,omitempty" json:"guessed,omitempty"`
+	// Name is the dispatch name of the connection, voltage level or busbar system, whatever the diagram's equipment
+	// names are; empty: none. Never part of a designation.
+	Name string `xml:"name,attr,omitempty" json:"name,omitempty"`
 	// Pinned marks a function created or edited by hand: Designate never deletes it and keeps its kind and code.
 	Pinned bool `xml:"pinned,attr,omitempty" json:"pinned,omitempty"`
 }

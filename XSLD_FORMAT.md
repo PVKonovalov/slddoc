@@ -508,7 +508,15 @@ IEC 81346-2 letter code and its number within the unit per letter code, e.g. `=E
 | `voltage` | id → `class` | no | A voltage level's voltage class |
 | `pair` | id → `function` | no | A transformer unit's unit on the transformer's other side (the lower sides point to the higher one, the higher one to its first lower side), so they read as one transformer |
 | `guessed` | bool | no | A feeder whose incoming/outgoing kind was guessed and not yet confirmed |
+| `name` | string | no | The dispatch name of the connection, voltage level or busbar system, whatever the diagram's equipment names are (a connection's is its end element's: the line's, transformer's, generator's; a level's its voltage class's, with its busbar's name appended when several levels share the class). Never part of a designation; absent = none |
 | `pinned` | bool | no | `true`: created or edited by hand (kind, code, number, merge). Designate never deletes it and keeps its kind and code; it may renumber it. Confirming a `guessed` feeder clears `guessed` only |
+
+**The hierarchy is not the designations.** The hierarchy (voltage levels, busbar systems, connections and which element
+belongs to which) comes from the topology and the element types alone, and building it (`BuildHierarchy`) never gives
+or changes an element name or label; it only creates functions, assigns the elements that have none, and fills empty
+function `name`s. Reference designations (`=E1=H03-QA1`) are a separate, optional step (`Designate`) that works on the
+hierarchy that exists. A diagram uses designations when `<editor designationFormat>` is set (written when they are
+assigned).
 
 **Pinned and undecided.** Designate decides a connection from the topology. Where it can't (a part holding more than
 one connection end: two lines, a line and a transformer, a load and a line, ...; or an element between two ends, such
