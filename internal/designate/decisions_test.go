@@ -98,7 +98,7 @@ func TestDecisions_PinnedSettlesItselfOnly(t *testing.T) {
 		t.Fatalf("a pinned element is settled, its neighbours are not: %+v", p.Decisions)
 	}
 	for _, d := range p.Decisions {
-		if !slices.Equal(d.Candidates, []int{501}) {
+		if !slices.Equal(d.Candidates, []int{501}) || !slices.Equal(d.Pinned, []int{501}) {
 			t.Errorf("the pinned neighbour's connection is the candidate: %+v", d)
 		}
 	}

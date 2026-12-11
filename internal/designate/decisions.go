@@ -19,13 +19,14 @@ const (
 
 // Decision is an element whose connection the user has to choose. Group numbers the part the element is in, so the
 // whole part can be assigned at once; Ends is the number of connection ends in it; Candidates are the connections
-// other elements of the part already belong to, those pinned by hand first.
+// other elements of the part already belong to, those pinned by hand first; Pinned are those of pinned elements only.
 type Decision struct {
 	Element    int            `json:"element"`
 	Reason     DecisionReason `json:"reason"`
 	Group      int            `json:"group"`
 	Ends       int            `json:"ends"`
 	Candidates []int          `json:"candidates,omitempty"`
+	Pinned     []int          `json:"pinned,omitempty"`
 }
 
 // DefaultEndClasses are the element classes a connection exists for; lines are connectors and always count.
@@ -56,7 +57,7 @@ func (x *designator) decisions(in func(int) bool) []Decision {
 		}
 		group++
 		reached := x.reachedByEnds(p)
-		candidates := x.candidates(p)
+		pinned, candidates := x.candidates(p)
 		for _, id := range p.elements {
 			e := x.g.elements[id]
 			if x.code(e) == "" || !in(id) || e.Pinned {
@@ -66,7 +67,7 @@ func (x *designator) decisions(in func(int) bool) []Decision {
 			if reached[id] >= 2 {
 				reason = DecisionSharedBetweenEnds
 			}
-			out = append(out, Decision{Element: id, Reason: reason, Group: group, Ends: len(p.ends), Candidates: ownFirst(candidates, e.Function)})
+			out = append(out, Decision{Element: id, Reason: reason, Group: group, Ends: len(p.ends), Candidates: ownFirst(candidates, e.Function), Pinned: pinned})
 		}
 	}
 	return out
@@ -80,9 +81,10 @@ func ownFirst(candidates []int, own int) []int {
 	return append([]int{own}, slices.DeleteFunc(slices.Clone(candidates), func(f int) bool { return f == own })...)
 }
 
-// candidates returns the connections the elements of p belong to, those of pinned elements first.
-func (x *designator) candidates(p *part) []int {
-	var pinned, other []int
+// candidates returns the connections of p's pinned elements, and all the connections its elements belong to (the
+// pinned ones first).
+func (x *designator) candidates(p *part) (pinned, all []int) {
+	var other []int
 	add := func(list *[]int, id int) {
 		if f := x.fn(id); f != nil && f.Kind != model.FunctionVoltageLevel && f.Kind != model.FunctionBusbar &&
 			!slices.Contains(pinned, id) && !slices.Contains(other, id) {
@@ -97,7 +99,7 @@ func (x *designator) candidates(p *part) []int {
 	for _, id := range p.elements {
 		add(&other, x.g.elements[id].Function)
 	}
-	return append(pinned, other...)
+	return pinned, append(slices.Clone(pinned), other...)
 }
 
 // reachedByEnds counts, per element of p, how many connection ends reach it going out from the end and stopping at
