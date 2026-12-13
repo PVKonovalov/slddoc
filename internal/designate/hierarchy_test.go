@@ -125,3 +125,35 @@ func TestBuildHierarchy_KeepsGivenNames(t *testing.T) {
 		t.Errorf("an existing name is never replaced: %+v", h.Functions[0])
 	}
 }
+
+func TestBuildHierarchy_NamesSavedFunctions(t *testing.T) {
+	d := &model.Diagram{
+		VoltageClasses: []model.VoltageClass{{ID: 1, Name: "400 kV"}},
+		Functions: []model.Function{
+			{ID: 10, Kind: model.FunctionVoltageLevel, Voltage: 1},
+			{ID: 11, Kind: model.FunctionVoltageLevel, Voltage: 1},
+			{ID: 12, Kind: model.FunctionVoltageLevel, Voltage: 1},
+			{ID: 13, Kind: model.FunctionVoltageLevel, Voltage: 1, Name: "Hand"},
+			{ID: 14, Kind: model.FunctionVoltageLevel, Voltage: 1},
+			{ID: 20, Parent: 10, Kind: model.FunctionOther},
+			{ID: 21, Parent: 11, Kind: model.FunctionOther, Name: "Set"},
+			{ID: 22, Parent: 12, Kind: model.FunctionOther},
+		},
+		Elements: []model.Element{
+			{ID: 1, Class: model.ClassLoad, Name: "Load A", Function: 20},
+			{ID: 2, Class: model.ClassLoad, Name: "Load B", Function: 21},
+			{ID: 3, Class: model.ClassBreaker, Name: "QF1", Function: 22},
+		},
+	}
+	h := BuildHierarchy(d, testOptions)
+	got := map[int]string{}
+	for _, f := range h.Functions {
+		got[f.ID] = f.Name
+	}
+	want := map[int]string{10: "400 kV", 11: "400 kV #2", 12: "400 kV #3", 13: "Hand", 14: "", 20: "Load A", 21: "Set", 22: ""}
+	for id, name := range want {
+		if got[id] != name {
+			t.Errorf("function %d: got %q, want %q", id, got[id], name)
+		}
+	}
+}

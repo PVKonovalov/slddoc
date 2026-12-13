@@ -44,7 +44,7 @@ var helperClasses = map[model.Class]bool{
 // BuildHierarchy works out d's voltage levels, busbar systems and connections from its topology and the types of its
 // elements. It never gives or changes an element name or label, and never moves an element that already has a
 // function or is pinned: it creates what is missing, assigns the elements without a function and fills the empty names
-// of functions from their end elements. An element only on one connection end's own branch belongs to that end;
+// of functions, saved ones too, from their end elements. An element only on one connection end's own branch belongs to that end;
 // the elements that serve several ends stay in the pool. d is not changed.
 func BuildHierarchy(d *model.Diagram, opt Options) Hierarchy {
 	x := newDesignator(d, opt, true)
@@ -179,6 +179,87 @@ func (x *designator) fillNames() {
 		}
 		if shared[l.voltage] > 1 {
 			if bus := x.levelBusbarName(l); bus != "" {
+				name += " " + bus
+			}
+		}
+		base := name
+		for n := 2; taken[name]; n++ {
+			name = fmt.Sprintf("%s #%d", base, n)
+		}
+		taken[name] = true
+		f.Name = name
+	}
+	x.fillSavedNames(classes)
+}
+
+// fillSavedNames names the saved functions with elements that the topology did not match (their names stay empty after
+// fillNames): a connection or busbar system after its first named end element or busbar section in reading order, a
+// voltage level after its voltage class (and busbar like fillNames does). A function without elements, in it or in a
+// connection of it, stays unnamed.
+func (x *designator) fillSavedNames(classes map[int]string) {
+	ends := endClassSet(x.opt.EndClasses)
+	byFn := map[int][]*model.Element{}
+	for i := range x.d.Elements {
+		if e := &x.d.Elements[i]; e.Function != 0 {
+			byFn[e.Function] = append(byFn[e.Function], e)
+		}
+	}
+	firstNamed := func(es []*model.Element, ok func(*model.Element) bool) string {
+		var named []*model.Element
+		for _, e := range es {
+			if ok(e) && strings.TrimSpace(e.Name) != "" {
+				named = append(named, e)
+			}
+		}
+		sortByReading(named, x.tol)
+		if len(named) == 0 {
+			return ""
+		}
+		return strings.TrimSpace(named[0].Name)
+	}
+	members := func(id int) []*model.Element {
+		es := append([]*model.Element(nil), byFn[id]...)
+		for i := range x.fs {
+			if x.fs[i].Parent == id {
+				es = append(es, byFn[x.fs[i].ID]...)
+			}
+		}
+		return es
+	}
+	for i := range x.fs {
+		f := &x.fs[i]
+		if f.Name != "" || f.Kind == model.FunctionVoltageLevel {
+			continue
+		}
+		es := byFn[f.ID]
+		if f.Kind == model.FunctionBusbar {
+			f.Name = firstNamed(es, func(e *model.Element) bool { return e.Class == model.ClassBusBarSection })
+		} else {
+			f.Name = firstNamed(es, func(e *model.Element) bool { return ends[e.Class] })
+		}
+	}
+	shared := map[int]int{}
+	taken := map[string]bool{}
+	for i := range x.fs {
+		if f := &x.fs[i]; f.Kind == model.FunctionVoltageLevel {
+			shared[f.Voltage]++
+			if f.Name != "" {
+				taken[f.Name] = true
+			}
+		}
+	}
+	for i := range x.fs {
+		f := &x.fs[i]
+		if f.Name != "" || f.Kind != model.FunctionVoltageLevel || classes[f.Voltage] == "" {
+			continue
+		}
+		es := members(f.ID)
+		if len(es) == 0 {
+			continue
+		}
+		name := classes[f.Voltage]
+		if shared[f.Voltage] > 1 {
+			if bus := firstNamed(es, func(e *model.Element) bool { return e.Class == model.ClassBusBarSection }); bus != "" {
 				name += " " + bus
 			}
 		}
