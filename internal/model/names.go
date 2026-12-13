@@ -85,14 +85,16 @@ func MixesAlphabets(name string) bool {
 	return latin && cyrillic
 }
 
-// NameItem is an item taking part in the name check: its kind ("element" or "connector"), id and index in that slice
-// of the diagram, class (an element's class, a connector's kind) and name as written.
+// NameItem is an item taking part in the name check: its kind ("element", "connector", or "function" for an unnamed
+// bay, busbar system or voltage level), id and index in that slice of the diagram, class (an element's class, a
+// connector's or function's kind) and name as written. Designation is a function's full designation.
 type NameItem struct {
-	Kind  string `json:"kind"`
-	ID    int    `json:"id"`
-	Index int    `json:"index"`
-	Class string `json:"class,omitempty"`
-	Name  string `json:"name,omitempty"`
+	Kind        string `json:"kind"`
+	ID          int    `json:"id"`
+	Index       int    `json:"index"`
+	Class       string `json:"class,omitempty"`
+	Name        string `json:"name,omitempty"`
+	Designation string `json:"designation,omitempty"`
 }
 
 // The scopes a name must be unique in (NameConflict.Scope).
@@ -146,7 +148,7 @@ type NameMismatch struct {
 type NameReport struct {
 	// Conflicts are names that are not unique in their scope, by scope, then name.
 	Conflicts []NameConflict `json:"conflicts"`
-	// Unnamed are the items with an empty name, in diagram order.
+	// Unnamed are the items with an empty name, in diagram order, then the functions with elements and no name.
 	Unnamed []NameItem `json:"unnamed"`
 	// Mixed are the items whose name mixes the two alphabets, with or without a duplicate.
 	Mixed []MixedName `json:"mixed"`
@@ -243,5 +245,29 @@ func CheckNames(d *Diagram, opt NameOptions) NameReport {
 	slices.SortFunc(rep.Conflicts, func(a, b NameConflict) int {
 		return cmp.Or(cmp.Compare(rank[a.Scope], rank[b.Scope]), cmp.Compare(a.Class, b.Class), cmp.Compare(a.Designation, b.Designation), cmp.Compare(a.Function, b.Function), cmp.Compare(a.Key, b.Key))
 	})
+	rep.Unnamed = append(rep.Unnamed, unnamedFunctions(d)...)
 	return rep
+}
+
+// unnamedFunctions are the functions without a name that hold elements, directly or in a connection of theirs; a
+// function without elements is left out, an empty one is dropped with the next hierarchy edit.
+func unnamedFunctions(d *Diagram) []NameItem {
+	used := map[int]bool{}
+	parent := map[int]int{}
+	for _, f := range d.Functions {
+		parent[f.ID] = f.Parent
+	}
+	for _, e := range d.Elements {
+		if e.Function != 0 {
+			used[e.Function] = true
+			used[parent[e.Function]] = true
+		}
+	}
+	var items []NameItem
+	for i, f := range d.Functions {
+		if strings.TrimSpace(f.Name) == "" && used[f.ID] {
+			items = append(items, NameItem{Kind: "function", ID: f.ID, Index: i, Class: string(f.Kind), Designation: FunctionDesignation(d.Functions, f.ID)})
+		}
+	}
+	return items
 }

@@ -74,7 +74,7 @@ func TestCheckNames(t *testing.T) {
 	if c := byScope[NameScopeLines]; len(c.Items) != 2 || c.Items[0].Kind != "connector" {
 		t.Errorf("lines conflict = %+v", c)
 	}
-	if len(rep.Unnamed) != 1 || rep.Unnamed[0].ID != 6 {
+	if len(rep.Unnamed) != 3 || rep.Unnamed[0].ID != 6 || rep.Unnamed[1].Kind != "function" {
 		t.Errorf("unnamed = %+v", rep.Unnamed)
 	}
 	// КМ1 and Q7В: the first is all Cyrillic, so only the second mixes.
@@ -139,5 +139,26 @@ func TestCheckNamesGlobal(t *testing.T) {
 	rep := CheckNames(d, NameOptions{Global: true})
 	if len(rep.Conflicts) != 1 || rep.Conflicts[0].Scope != NameScopeGlobal || rep.Conflicts[0].Class != string(ClassBreaker) || len(rep.Conflicts[0].Items) != 2 {
 		t.Fatalf("global: %+v", rep.Conflicts)
+	}
+}
+
+func TestCheckNamesUnnamedFunctions(t *testing.T) {
+	d := &Diagram{
+		Functions: []Function{
+			{ID: 1, Kind: FunctionVoltageLevel, Code: "E", Number: 1},
+			{ID: 2, Parent: 1, Kind: FunctionOther, Code: "H", Number: 1},
+			{ID: 3, Kind: FunctionVoltageLevel, Code: "E", Number: 2},
+			{ID: 4, Parent: 3, Kind: FunctionOther, Code: "H", Number: 1, Name: "Set"},
+		},
+		Elements: []Element{{ID: 10, Class: ClassLoad, Name: "L1", Function: 2}, {ID: 11, Class: ClassLoad, Name: "L2", Function: 4}},
+	}
+	var got []int
+	for _, it := range CheckNames(d, NameOptions{}).Unnamed {
+		if it.Kind == "function" {
+			got = append(got, it.ID)
+		}
+	}
+	if len(got) != 3 || got[0] != 1 || got[1] != 2 || got[2] != 3 {
+		t.Errorf("unnamed functions with elements = %v, want [1 2 3] (level 3 holds a named connection)", got)
 	}
 }
