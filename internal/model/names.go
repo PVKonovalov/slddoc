@@ -103,16 +103,27 @@ const (
 	NameScopeDiagram = "diagram"
 	// NameScopeLines is the overhead and cable lines of the whole diagram: a line belongs to no bay.
 	NameScopeLines = "lines"
+	// NameScopeGlobal is the elements of one class in the whole diagram, whatever their function (NameOptions.Global).
+	NameScopeGlobal = "global"
 )
+
+// NameOptions tunes CheckNames. Skip is the shape codes whose elements are not checked. Global compares the names of
+// the elements of one class across the whole diagram, instead of inside one function.
+type NameOptions struct {
+	Skip   []string
+	Global bool
+}
 
 // NameConflict is a set of items of one scope whose names have the same NameKey.
 type NameConflict struct {
 	Scope string `json:"scope"`
 	// Function is the function (bay or level) of the scope, for NameScopeFunction; Designation is its full designation.
-	Function    int        `json:"function,omitempty"`
-	Designation string     `json:"designation,omitempty"`
-	Key         string     `json:"key"`
-	Items       []NameItem `json:"items"`
+	Function    int    `json:"function,omitempty"`
+	Designation string `json:"designation,omitempty"`
+	// Class is the element class compared, for NameScopeGlobal.
+	Class string     `json:"class,omitempty"`
+	Key   string     `json:"key"`
+	Items []NameItem `json:"items"`
 }
 
 // MixedName is an item whose name mixes Latin and Cyrillic letters. Latin and Cyrillic are the name written in one
@@ -156,11 +167,12 @@ func DesignationMatches(name, designation string) bool {
 // NameKey; an empty name is listed as Unnamed and never as a duplicate; a name mixing Latin and Cyrillic letters is
 // listed in Mixed whether or not it has a duplicate; a designated element whose name doesn't start with its
 // connection's designation is listed in Mismatched.
-func CheckNames(d *Diagram, skip ...string) NameReport {
+func CheckNames(d *Diagram, opt NameOptions) NameReport {
 	rep := NameReport{Conflicts: []NameConflict{}, Unnamed: []NameItem{}, Mixed: []MixedName{}, Mismatched: []NameMismatch{}}
 	type scope struct {
 		scope    string
 		function int
+		class    Class
 	}
 	groups := map[scope]map[string][]NameItem{}
 	var order []scope
@@ -191,15 +203,18 @@ func CheckNames(d *Diagram, skip ...string) NameReport {
 		groups[sc][k] = append(groups[sc][k], it)
 	}
 	for i, e := range d.Elements {
-		if !CarriesMRID(e) || slices.Contains(skip, e.Shape) {
+		if !CarriesMRID(e) || slices.Contains(opt.Skip, e.Shape) {
 			continue
 		}
-		sc := scope{NameScopeDiagram, 0}
+		sc := scope{NameScopeDiagram, 0, ""}
 		if e.Function != 0 && known[e.Function] {
-			sc = scope{NameScopeFunction, e.Function}
+			sc = scope{NameScopeFunction, e.Function, ""}
 		}
 		it := NameItem{Kind: "element", ID: e.ID, Index: i, Class: string(e.Class), Name: e.Name}
-		if sc.scope == NameScopeFunction {
+		if opt.Global {
+			sc = scope{NameScopeGlobal, 0, e.Class}
+		}
+		if e.Function != 0 && known[e.Function] {
 			if want := FunctionDesignation(d.Functions, e.Function); !DesignationMatches(e.Name, want) {
 				rep.Mismatched = append(rep.Mismatched, NameMismatch{Item: it, Expected: want})
 			}
@@ -208,7 +223,7 @@ func CheckNames(d *Diagram, skip ...string) NameReport {
 	}
 	for i, c := range d.Connectors {
 		if c.Kind == KindOverheadLine || c.Kind == KindCableLine {
-			add(scope{NameScopeLines, 0}, NameItem{Kind: "connector", ID: c.ID, Index: i, Class: string(c.Kind), Name: c.Name})
+			add(scope{NameScopeLines, 0, ""}, NameItem{Kind: "connector", ID: c.ID, Index: i, Class: string(c.Kind), Name: c.Name})
 		}
 	}
 	for _, sc := range order {
@@ -217,16 +232,16 @@ func CheckNames(d *Diagram, skip ...string) NameReport {
 				continue
 			}
 			slices.SortFunc(items, func(a, b NameItem) int { return cmp.Compare(a.ID, b.ID) })
-			c := NameConflict{Scope: sc.scope, Function: sc.function, Key: key, Items: items}
+			c := NameConflict{Scope: sc.scope, Function: sc.function, Class: string(sc.class), Key: key, Items: items}
 			if sc.function != 0 {
 				c.Designation = FunctionDesignation(d.Functions, sc.function)
 			}
 			rep.Conflicts = append(rep.Conflicts, c)
 		}
 	}
-	rank := map[string]int{NameScopeFunction: 0, NameScopeDiagram: 1, NameScopeLines: 2}
+	rank := map[string]int{NameScopeFunction: 0, NameScopeGlobal: 1, NameScopeDiagram: 2, NameScopeLines: 3}
 	slices.SortFunc(rep.Conflicts, func(a, b NameConflict) int {
-		return cmp.Or(cmp.Compare(rank[a.Scope], rank[b.Scope]), cmp.Compare(a.Designation, b.Designation), cmp.Compare(a.Function, b.Function), cmp.Compare(a.Key, b.Key))
+		return cmp.Or(cmp.Compare(rank[a.Scope], rank[b.Scope]), cmp.Compare(a.Class, b.Class), cmp.Compare(a.Designation, b.Designation), cmp.Compare(a.Function, b.Function), cmp.Compare(a.Key, b.Key))
 	})
 	return rep
 }

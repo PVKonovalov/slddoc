@@ -57,7 +57,7 @@ func TestCheckNames(t *testing.T) {
 			{ID: 22, Kind: KindBusWork, Name: "L1"}, {ID: 23, Kind: KindBusWork, Name: "L1"},
 		},
 	}
-	rep := CheckNames(d)
+	rep := CheckNames(d, NameOptions{})
 	if len(rep.Conflicts) != 3 {
 		t.Fatalf("conflicts = %+v", rep.Conflicts)
 	}
@@ -85,7 +85,7 @@ func TestCheckNames(t *testing.T) {
 
 func TestCheckNamesWithoutFunctions(t *testing.T) {
 	d := &Diagram{Elements: []Element{breaker(1, "A", 0), breaker(2, "A", 0), breaker(3, "A", 9)}}
-	rep := CheckNames(d)
+	rep := CheckNames(d, NameOptions{})
 	if len(rep.Conflicts) != 1 || len(rep.Conflicts[0].Items) != 3 || rep.Conflicts[0].Scope != NameScopeDiagram {
 		t.Errorf("a function id that doesn't exist counts as none: %+v", rep.Conflicts)
 	}
@@ -101,7 +101,7 @@ func TestCheckNamesMismatchedConnection(t *testing.T) {
 			breaker(13, "=E1=H03-QA2", 0), // in no connection: nothing to compare with
 		},
 	}
-	rep := CheckNames(d)
+	rep := CheckNames(d, NameOptions{})
 	if len(rep.Mismatched) != 1 || rep.Mismatched[0].Item.ID != 11 || rep.Mismatched[0].Expected != "=E1=H05" {
 		t.Errorf("mismatched = %+v", rep.Mismatched)
 	}
@@ -116,11 +116,28 @@ func TestCheckNamesSkipShapes(t *testing.T) {
 		{ID: 4, Class: ClassJunctionPoint, Shape: "7", Name: "", Ports: []Port{{Name: "1"}}},
 		{ID: 5, Class: ClassJunctionPoint, Shape: "7", Name: "J", Ports: []Port{{Name: "1"}}},
 	}}
-	if rep := CheckNames(d); len(rep.Unnamed) != 2 || len(rep.Conflicts) != 1 || len(rep.Conflicts[0].Items) != 3 {
+	if rep := CheckNames(d, NameOptions{}); len(rep.Unnamed) != 2 || len(rep.Conflicts) != 1 || len(rep.Conflicts[0].Items) != 3 {
 		t.Errorf("no skip: unnamed %d, conflicts %+v", len(rep.Unnamed), rep.Conflicts)
 	}
-	rep := CheckNames(d, "7")
+	rep := CheckNames(d, NameOptions{Skip: []string{"7"}})
 	if len(rep.Unnamed) != 1 || rep.Unnamed[0].ID != 1 || len(rep.Conflicts) != 1 || len(rep.Conflicts[0].Items) != 2 {
 		t.Errorf("skip shape 7: unnamed %+v, conflicts %+v", rep.Unnamed, rep.Conflicts)
+	}
+}
+
+func TestCheckNamesGlobal(t *testing.T) {
+	d := &Diagram{
+		Functions: []Function{{ID: 1, Kind: "bay", Code: "H", Number: 1}, {ID: 2, Kind: "bay", Code: "H", Number: 2}},
+		Elements: []Element{
+			breaker(1, "QF1", 1), breaker(2, "QF1", 2), // same class, other bays
+			{ID: 3, Class: ClassGenerator, Name: "QF1", Ports: []Port{{Name: "1"}}}, // other class, in no function
+		},
+	}
+	if rep := CheckNames(d, NameOptions{}); len(rep.Conflicts) != 0 {
+		t.Fatalf("per function: %+v", rep.Conflicts)
+	}
+	rep := CheckNames(d, NameOptions{Global: true})
+	if len(rep.Conflicts) != 1 || rep.Conflicts[0].Scope != NameScopeGlobal || rep.Conflicts[0].Class != string(ClassBreaker) || len(rep.Conflicts[0].Items) != 2 {
+		t.Fatalf("global: %+v", rep.Conflicts)
 	}
 }
