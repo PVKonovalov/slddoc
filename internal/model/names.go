@@ -152,11 +152,11 @@ func DesignationMatches(name, designation string) bool {
 
 // CheckNames checks that the name of every equipment item (an element with terminals or windings) is unique among the
 // items of its own function, or among those in no function (all of them in a diagram without functions), and that the
-// names of overhead and cable lines are unique among the lines; BusWork wires don't take part. Names are compared by
+// names of overhead and cable lines are unique among the lines; BusWork wires and the elements whose shape is in skip don't take part. Names are compared by
 // NameKey; an empty name is listed as Unnamed and never as a duplicate; a name mixing Latin and Cyrillic letters is
 // listed in Mixed whether or not it has a duplicate; a designated element whose name doesn't start with its
 // connection's designation is listed in Mismatched.
-func CheckNames(d *Diagram) NameReport {
+func CheckNames(d *Diagram, skip ...string) NameReport {
 	rep := NameReport{Conflicts: []NameConflict{}, Unnamed: []NameItem{}, Mixed: []MixedName{}, Mismatched: []NameMismatch{}}
 	type scope struct {
 		scope    string
@@ -191,7 +191,7 @@ func CheckNames(d *Diagram) NameReport {
 		groups[sc][k] = append(groups[sc][k], it)
 	}
 	for i, e := range d.Elements {
-		if !CarriesMRID(e) {
+		if !CarriesMRID(e) || slices.Contains(skip, e.Shape) {
 			continue
 		}
 		sc := scope{NameScopeDiagram, 0}

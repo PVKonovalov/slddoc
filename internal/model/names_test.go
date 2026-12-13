@@ -109,3 +109,18 @@ func TestCheckNamesMismatchedConnection(t *testing.T) {
 		t.Error("DesignationMatches must compare whole segments")
 	}
 }
+
+func TestCheckNamesSkipShapes(t *testing.T) {
+	d := &Diagram{Elements: []Element{
+		breaker(1, "", 0), breaker(2, "J", 0), breaker(3, "J", 0),
+		{ID: 4, Class: ClassJunctionPoint, Shape: "7", Name: "", Ports: []Port{{Name: "1"}}},
+		{ID: 5, Class: ClassJunctionPoint, Shape: "7", Name: "J", Ports: []Port{{Name: "1"}}},
+	}}
+	if rep := CheckNames(d); len(rep.Unnamed) != 2 || len(rep.Conflicts) != 1 || len(rep.Conflicts[0].Items) != 3 {
+		t.Errorf("no skip: unnamed %d, conflicts %+v", len(rep.Unnamed), rep.Conflicts)
+	}
+	rep := CheckNames(d, "7")
+	if len(rep.Unnamed) != 1 || rep.Unnamed[0].ID != 1 || len(rep.Conflicts) != 1 || len(rep.Conflicts[0].Items) != 2 {
+		t.Errorf("skip shape 7: unnamed %+v, conflicts %+v", rep.Unnamed, rep.Conflicts)
+	}
+}

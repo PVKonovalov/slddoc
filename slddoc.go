@@ -393,8 +393,8 @@ const (
 )
 
 // CheckNames lists the equipment names that are not unique in their scope (bay, no bay, lines), the empty names and
-// the names mixing Latin and Cyrillic letters; see model.CheckNames.
-func CheckNames(d *Diagram) NameReport { return model.CheckNames(d) }
+// the names mixing Latin and Cyrillic letters; the elements whose shape code is in skip are not checked; see model.CheckNames.
+func CheckNames(d *Diagram, skip ...string) NameReport { return model.CheckNames(d, skip...) }
 
 // NameKey is what two names are compared by (trimmed, case-folded, Cyrillic lookalikes mapped to Latin).
 func NameKey(name string) string { return model.NameKey(name) }
