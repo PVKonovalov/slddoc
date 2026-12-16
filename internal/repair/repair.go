@@ -592,12 +592,12 @@ func SymbolTerminals(el *model.Element, terminals map[string][]model.Point) []mo
 	}
 	out := make([]model.Point, len(ts))
 	for i, t := range ts {
-		if side {
-			t.X, t.Y = t.Y, t.X
-		}
 		x, y := model.ScaledLength(t.X*scale, step), model.ScaledLength(t.Y*scale, step)
 		if half > math.Abs(y) && y != 0 {
 			y = math.Copysign(half, y)
+		}
+		if side {
+			x, y = y, x
 		}
 		out[i] = PlaceLocal(at, model.Point{X: x, Y: y})
 	}

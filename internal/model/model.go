@@ -1133,10 +1133,10 @@ func NormalizeConverterSides(d *Diagram) []string {
 	return out
 }
 
-// SideTerminals reports whether e is a Two-terminal box with its terminals left and right: its
+// SideTerminals reports whether e is an AC/DC converter (always) or a Two-terminal box with its terminals left and right: its
 // library terminals (above and below) are then taken with x and y swapped.
 func SideTerminals(e *Element) bool {
-	return e.Class == ClassTwoTerminalBox && (e.Terminal == TerminalLeft || e.Terminal == TerminalRight)
+	return e.Class == ClassAcDcConverter || e.Class == ClassTwoTerminalBox && (e.Terminal == TerminalLeft || e.Terminal == TerminalRight)
 }
 
 // UprightTerminal reports whether e's terminal ignores its Orient and Mirror: a Device (meter) has its one terminal on

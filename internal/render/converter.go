@@ -103,7 +103,11 @@ func writeAcDcConverter(w io.Writer, e model.Element, voltageColor map[int]strin
 		x, y = y, x
 		return model.FmtNum(x) + " " + model.FmtNum(y)
 	}
-	const h, lead, span = 14.0, 6.0, 20.0
+	const h = 14.0
+	span := 20.0
+	if e.Span > 0 {
+		span = max(span, e.Span/2/model.SizeFactor(e.Scale))
+	}
 	edges := [2]string{
 		fmt.Sprintf("M %s L %s L %s", pt(h, -h), pt(-h, -h), pt(-h, h)),
 		fmt.Sprintf("M %s L %s L %s", pt(-h, h), pt(h, h), pt(h, -h)),

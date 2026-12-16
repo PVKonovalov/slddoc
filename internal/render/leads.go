@@ -30,6 +30,9 @@ var LeadShapes = map[string]leadShape{
 	"166": {BodyHalf: 9, Terminal: 10},
 	"203": {BodyHalf: 10, Terminal: 10},
 	"399": {BodyHalf: 9, Terminal: 10},
+	// The AC/DC converter lies on its horizontal axis (SideTerminals swaps its library terminals), so its Span is
+	// the distance between its left and right terminals.
+	"330005": {BodyHalf: 14, Terminal: 20},
 }
 
 // HasLeads reports whether shape draws its leads to Element.Span.
