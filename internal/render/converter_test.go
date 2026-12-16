@@ -108,3 +108,13 @@ func TestRender_ConverterGlyphsStayUpright(t *testing.T) {
 		}
 	}
 }
+
+// The voltage class kept in Windings[n] wins over what the terminal meets.
+func TestRender_ConverterOwnVoltageClasses(t *testing.T) {
+	d := converterDiagram("")
+	d.Elements[0].Windings = []model.TransformerWinding{{Voltage: 2}, {Voltage: 1}}
+	out := renderConverter(t, d, Interactive)
+	if !strings.Contains(out, `data-terminal="1" data-voltage="#0000ff"`) || !strings.Contains(out, `data-terminal="2" data-voltage="#ff0000"`) {
+		t.Errorf("own classes not used:\n%s", out)
+	}
+}

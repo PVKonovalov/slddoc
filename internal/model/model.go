@@ -868,6 +868,7 @@ type Element struct {
 	Terminal TerminalDirection `xml:"terminal,attr,omitempty" json:"terminal,omitempty"`
 	// Sides is an AC/DC converter's (330005) kind of terminal 1 and 2: SidesAcAc (empty), SidesDcAc or SidesAcDc.
 	Sides ConverterSides `xml:"sides,attr,omitempty" json:"sides,omitempty"`
+	// A converter keeps the VoltageClass of each terminal in Windings[0] and Windings[1] (only their Voltage is used).
 	// TerminalVoltages is set by the renderer on its own copy of a converter: the VoltageClass.ID each of its two
 	// terminals meets (0 = none). Never stored.
 	TerminalVoltages [2]int `xml:"-" json:"-"`

@@ -11,8 +11,8 @@ import (
 // converterNeutral is the colour of what belongs to no terminal and of a half that is DC or meets no voltage.
 const converterNeutral = "gray"
 
-// ConverterTerminalVoltages gives each AC/DC converter of d (by element id) the VoltageClass of what its terminals 1
-// and 2 meet: the first wire on the terminal's node that carries one, otherwise the first other element on it (a
+// ConverterTerminalVoltages gives each AC/DC converter of d (by element id) the VoltageClass of its terminals 1 and 2:
+// the one set in Windings[0] and Windings[1], else what the terminal meets: the first wire on the terminal's node that carries one, otherwise the first other element on it (a
 // transformer by its winding at that port). 0 means none.
 func ConverterTerminalVoltages(d *model.Diagram) map[int][2]int {
 	out := map[int][2]int{}
@@ -21,6 +21,9 @@ func ConverterTerminalVoltages(d *model.Diagram) map[int][2]int {
 			continue
 		}
 		var v [2]int
+		for i := range min(len(e.Windings), 2) {
+			v[i] = e.Windings[i].Voltage
+		}
 		for _, p := range e.Ports {
 			n := 0
 			switch p.Name {
@@ -31,7 +34,9 @@ func ConverterTerminalVoltages(d *model.Diagram) map[int][2]int {
 			default:
 				continue
 			}
-			v[n] = voltageAtNode(d, p.Node, e.ID)
+			if v[n] == 0 {
+				v[n] = voltageAtNode(d, p.Node, e.ID)
+			}
 		}
 		out[e.ID] = v
 	}

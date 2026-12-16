@@ -63,6 +63,9 @@ func mridSlots(d *Diagram) []mridSlot {
 		}
 		out = append(out, mridSlot{&e.MRID, e.ID, 0, MRIDItem{Kind: "element", Index: i, Class: string(e.Class), Name: e.Name}})
 		for w := range e.Windings {
+			if e.Class == ClassAcDcConverter { // its "windings" only hold the voltage class of each terminal
+				break
+			}
 			out = append(out, mridSlot{&e.Windings[w].MRID, e.ID, w + 1,
 				MRIDItem{Kind: "winding", Index: i, Winding: w, Class: string(e.Class), Name: e.Name}})
 		}

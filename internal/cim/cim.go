@@ -461,6 +461,9 @@ func (x *cimExporter) fixMRIDs() {
 			ok = take(fmt.Sprintf("%s:t:%d", key, i+1), p.MRID) && ok
 		}
 		for i, w := range e.Windings {
+			if e.Class == model.ClassAcDcConverter {
+				break
+			}
 			ok = take(fmt.Sprintf("%s:end:%d", key, i+1), w.MRID) && ok
 		}
 		if !ok {
