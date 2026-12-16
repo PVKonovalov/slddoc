@@ -87,12 +87,10 @@ func TestRender_ConverterTransformerWindingVoltage(t *testing.T) {
 	}
 }
 
-func TestRender_ConverterSideTerminalsSwapAxes(t *testing.T) {
-	d := converterDiagram("")
-	d.Elements[0].Terminal = model.TerminalLeft
-	out := renderConverter(t, d, Interactive)
+func TestRender_ConverterLiesHorizontal(t *testing.T) {
+	out := renderConverter(t, converterDiagram(""), Interactive)
 	if !strings.Contains(out, "M -20 0 L -14 0") || !strings.Contains(out, "M 20 0 L 14 0") {
-		t.Errorf("leads are not horizontal:\n%s", out)
+		t.Errorf("terminal 1 is not the left lead and terminal 2 the right one:\n%s", out)
 	}
 }
 

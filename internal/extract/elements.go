@@ -396,7 +396,7 @@ func parseElementID(n *svgtree.RawNode) (int, error) {
 // jump; their base.xml terminals lie on y = 0), unlike the rest, so an
 // unrotated instance's own Orient is 0, not orientFromPorts' 90, and a
 // rotated one's lead tips lie along x.
-var horizontalTwoPortShapes = map[string]bool{"156": true, "157": true, "14": true}
+var horizontalTwoPortShapes = map[string]bool{"156": true, "157": true, "14": true, "330005": true}
 
 // wideBodyTwoPortShapes are the two-port shapes whose body is wider than
 // their lead-to-lead span (a Capacitor's 24-wide plates over a 20-unit

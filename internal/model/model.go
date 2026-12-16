@@ -654,7 +654,7 @@ const (
 	// terminals, above and below it or (SideTerminals) left and right of it; the box itself never turns. It stands
 	// for no CIM equipment; the CIM export passes its connection through.
 	ClassTwoTerminalBox Class = "TwoTerminalBox"
-	// ClassAcDcConverter (shape 330005) is this editor's own converter: one square with two terminals, by default
+	// ClassAcDcConverter (shape 330005) is this editor's own converter: one square with two terminals, terminal 1 left and
 	// both AC (a back-to-back pole with its DC link inside), each side AC or DC as Element.Sides says. A CIM
 	// CsConverter.
 	ClassAcDcConverter Class = "AcDcConverter"
@@ -1116,10 +1116,26 @@ func ConverterSideDC(e *Element, n int) bool {
 	return false
 }
 
-// SideTerminals reports whether e is a Two-terminal box or an AC/DC converter with its terminals left and right: its
+// NormalizeConverterSides sets the Sides of every AC/DC converter of d that holds anything but AC/AC, DC/AC or AC/DC
+// (a hand-edited DC/DC, say) to AC/AC, and returns one warning for each.
+func NormalizeConverterSides(d *Diagram) []string {
+	var out []string
+	for i := range d.Elements {
+		e := &d.Elements[i]
+		switch e.Sides {
+		case "", SidesAcAc, SidesDcAc, SidesAcDc:
+			continue
+		}
+		out = append(out, fmt.Sprintf("AC/DC converter %d: sides %q is not allowed, set to %s", e.ID, e.Sides, SidesAcAc))
+		e.Sides = ""
+	}
+	return out
+}
+
+// SideTerminals reports whether e is a Two-terminal box with its terminals left and right: its
 // library terminals (above and below) are then taken with x and y swapped.
 func SideTerminals(e *Element) bool {
-	return (e.Class == ClassTwoTerminalBox || e.Class == ClassAcDcConverter) && (e.Terminal == TerminalLeft || e.Terminal == TerminalRight)
+	return e.Class == ClassTwoTerminalBox && (e.Terminal == TerminalLeft || e.Terminal == TerminalRight)
 }
 
 // UprightTerminal reports whether e's terminal ignores its Orient and Mirror: a Device (meter) has its one terminal on

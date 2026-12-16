@@ -76,8 +76,8 @@ func withConverterVoltages(e model.Element, voltages map[int][2]int) model.Eleme
 	return e
 }
 
-// writeAcDcConverter draws an AC/DC converter (shape 330005): a 28 x 28 square cut by its diagonal from top right to
-// bottom left, each terminal's half (its two square edges, its "~" or "=" and its lead) a group of its own with
+// writeAcDcConverter draws an AC/DC converter (shape 330005): a 28 x 28 square on its horizontal axis (terminal 1 left, terminal 2
+// right) cut by its diagonal from bottom left to top right, each terminal's half (its two square edges, its "~" or "=" and its lead) a group of its own with
 // data-terminal and, for an AC half meeting a voltage, data-voltage; the diagonal and the middle "=" (drawn only when
 // both sides are AC) are neutral and carry neither. The outer group has no data-voltage.
 func writeAcDcConverter(w io.Writer, e model.Element, voltageColor map[int]string, background string, mode RenderMode) {
@@ -88,15 +88,13 @@ func writeAcDcConverter(w io.Writer, e model.Element, voltageColor map[int]strin
 	fmt.Fprintf(w, "<g id=\"%d\" data-name=\"%s\"%s transform=\"translate(%s,%s) rotate(%d)%s\">\n",
 		e.ID, esc(e.Name), attrs, model.FmtNum(e.X), model.FmtNum(e.Y), e.Orient, mirrorScale(e.Mirror))
 
-	side := model.SideTerminals(&e)
+	// Written for terminals above and below, then swapped (pt): the converter lies on its horizontal axis, terminal 1
+	// on the left and terminal 2 on the right; Orient turns it.
 	pt := func(x, y float64) string {
-		if side {
-			x, y = y, x
-		}
+		x, y = y, x
 		return model.FmtNum(x) + " " + model.FmtNum(y)
 	}
 	const h, lead, span = 14.0, 6.0, 20.0
-	// Terminal 1 is on the top edge, terminal 2 on the bottom edge; the diagonal runs from (h,-h) to (-h,h).
 	edges := [2]string{
 		fmt.Sprintf("M %s L %s L %s", pt(h, -h), pt(-h, -h), pt(-h, h)),
 		fmt.Sprintf("M %s L %s L %s", pt(-h, h), pt(h, h), pt(h, -h)),
@@ -115,12 +113,10 @@ func writeAcDcConverter(w io.Writer, e model.Element, voltageColor map[int]strin
 			}
 		}
 		fmt.Fprintf(w, "<g data-terminal=\"%d\"%s>\n", i+1, voltage)
-		fmt.Fprintf(w, "<path d=\"%s\" style=\"fill:none;stroke:%s;stroke-width:2\" />\n", edges[i], esc(color))
-		fmt.Fprintf(w, "<path d=\"%s\" style=\"fill:none;stroke:%s;stroke-width:2\" />\n", leads[i], esc(color))
+		fmt.Fprintf(w, "<path d=\"%s\" stroke-linecap=\"square\" style=\"fill:none;stroke:%s;stroke-width:1\" />\n", edges[i], esc(color))
+		fmt.Fprintf(w, "<path d=\"%s\" style=\"fill:none;stroke:%s;stroke-width:1\" />\n", leads[i], esc(color))
 		mx, my := marks[i][0], marks[i][1]
-		if side {
-			mx, my = my, mx
-		}
+		mx, my = my, mx
 		glyph := "~"
 		if dc {
 			glyph = "="

@@ -305,6 +305,9 @@ func ValidateBarInstrument(b BarInstrument) error { return model.ValidateBarInst
 // ValidateBarInstruments returns one warning per invalid bar instrument of d; nothing is changed.
 func ValidateBarInstruments(d *Diagram) []string { return model.ValidateBarInstruments(d) }
 
+// NormalizeConverterSides sets an AC/DC converter's unknown sides (DC/DC) to AC/AC and returns one warning for each.
+func NormalizeConverterSides(d *Diagram) []string { return model.NormalizeConverterSides(d) }
+
 // ReadScheme reads only the <scheme> of the .xsld in r (nil when it has none), without parsing the whole diagram.
 func ReadScheme(r io.Reader) (*SchemeRef, error) { return model.ReadScheme(r) }
 
