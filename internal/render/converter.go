@@ -3,6 +3,7 @@ package render
 import (
 	"fmt"
 	"io"
+	"math"
 
 	"github.com/PVKonovalov/slddoc/internal/model"
 )
@@ -142,8 +143,14 @@ func writeUprightText(w io.Writer, e model.Element, x, y float64, glyph, color s
 		model.FmtNum(x), model.FmtNum(y), esc(color), glyph)
 	switch {
 	case e.Mirror:
-		fmt.Fprintf(w, "<g transform=\"translate(%s,%s) scale(-1,1) rotate(%d) translate(%s,%s)\">\n%s</g>\n",
-			model.FmtNum(x), model.FmtNum(y), -e.Orient, model.FmtNum(-x), model.FmtNum(-y), text)
+		// translate(x,y) scale(-1,1) rotate(-Orient) translate(-x,-y) as one matrix, so that a Static render can
+		// carry it over to absolute coordinates.
+		rad := float64(e.Orient) * math.Pi / 180
+		cos, sin := math.Round(math.Cos(rad)), math.Round(math.Sin(rad))
+		a, b, c, d := -cos, -sin, -sin, cos
+		fmt.Fprintf(w, "<g transform=\"matrix(%s %s %s %s %s %s)\">\n%s</g>\n",
+			model.FmtNum(a), model.FmtNum(b), model.FmtNum(c), model.FmtNum(d),
+			model.FmtNum(x-(a*x+c*y)), model.FmtNum(y-(b*x+d*y)), text)
 	case e.Orient != 0:
 		fmt.Fprintf(w, "<g transform=\"rotate(%d,%s,%s)\">\n%s</g>\n", -e.Orient, model.FmtNum(x), model.FmtNum(y), text)
 	default:
