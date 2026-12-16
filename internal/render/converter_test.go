@@ -39,8 +39,8 @@ func TestRender_ConverterHalvesAndSides(t *testing.T) {
 	}{
 		{"", `data-terminal="1" data-voltage="#ff0000"`, `data-terminal="2" data-voltage="#0000ff"`, []string{">~<", ">~<"}},
 		{model.SidesAcAc, `data-terminal="1" data-voltage="#ff0000"`, `data-terminal="2" data-voltage="#0000ff"`, []string{">~<", ">~<"}},
-		{model.SidesDcAc, `data-terminal="1">`, `data-terminal="2" data-voltage="#0000ff"`, []string{">=<", ">~<"}},
-		{model.SidesAcDc, `data-terminal="1" data-voltage="#ff0000"`, `data-terminal="2">`, []string{">~<", ">=<"}},
+		{model.SidesDcAc, `data-terminal="1" data-voltage="#ff0000"`, `data-terminal="2" data-voltage="#0000ff"`, []string{">=<", ">~<"}},
+		{model.SidesAcDc, `data-terminal="1" data-voltage="#ff0000"`, `data-terminal="2" data-voltage="#0000ff"`, []string{">~<", ">=<"}},
 		{"DC/DC", `data-terminal="1" data-voltage="#ff0000"`, `data-terminal="2" data-voltage="#0000ff"`, []string{">~<", ">~<"}},
 	}
 	for _, c := range cases {

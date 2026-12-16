@@ -9,7 +9,7 @@ import (
 	"github.com/PVKonovalov/slddoc/internal/model"
 )
 
-// converterNeutral is the colour of what belongs to no terminal and of a half that is DC or meets no voltage.
+// converterNeutral is the colour of what belongs to no terminal and of a half that has no voltage.
 const converterNeutral = "gray"
 
 // ConverterTerminalVoltages gives each AC/DC converter of d (by element id) the VoltageClass of its terminals 1 and 2:
@@ -84,7 +84,7 @@ func withConverterVoltages(e model.Element, voltages map[int][2]int) model.Eleme
 
 // writeAcDcConverter draws an AC/DC converter (shape 330005): a 28 x 28 square on its horizontal axis (terminal 1 left, terminal 2
 // right) cut by its diagonal from bottom left to top right, each terminal's half (its two square edges, its "~" or "=" and its lead) a group of its own with
-// data-terminal and, for an AC half meeting a voltage, data-voltage; the diagonal is neutral and carries neither. The outer group has no data-voltage.
+// data-terminal and, for a half with a voltage, AC or DC, data-voltage; the diagonal is neutral and carries neither. The outer group has no data-voltage.
 func writeAcDcConverter(w io.Writer, e model.Element, voltageColor map[int]string, mode RenderMode) {
 	attrs := ` data-type="330005"`
 	if mode == Interactive {
@@ -116,10 +116,8 @@ func writeAcDcConverter(w io.Writer, e model.Element, voltageColor map[int]strin
 	for i := range 2 {
 		dc := model.ConverterSideDC(&e, i+1)
 		color, voltage := converterNeutral, ""
-		if !dc {
-			if c := voltageColor[e.TerminalVoltages[i]]; c != "" {
-				color, voltage = c, fmt.Sprintf(" data-voltage=\"%s\"", esc(c))
-			}
+		if c := voltageColor[e.TerminalVoltages[i]]; c != "" {
+			color, voltage = c, fmt.Sprintf(" data-voltage=\"%s\"", esc(c))
 		}
 		fmt.Fprintf(w, "<g data-terminal=\"%d\"%s>\n", i+1, voltage)
 		fmt.Fprintf(w, "<path d=\"%s\" stroke-linecap=\"square\" style=\"fill:none;stroke:%s;stroke-width:1\" />\n", edges[i], esc(color))
