@@ -35,14 +35,13 @@ func TestRender_ConverterHalvesAndSides(t *testing.T) {
 		sides      model.ConverterSides
 		half1      string
 		half2      string
-		middle     bool
 		wantGlyphs []string
 	}{
-		{"", `data-terminal="1" data-voltage="#ff0000"`, `data-terminal="2" data-voltage="#0000ff"`, true, []string{">~<", ">~<"}},
-		{model.SidesAcAc, `data-terminal="1" data-voltage="#ff0000"`, `data-terminal="2" data-voltage="#0000ff"`, true, []string{">~<", ">~<"}},
-		{model.SidesDcAc, `data-terminal="1">`, `data-terminal="2" data-voltage="#0000ff"`, false, []string{">=<", ">~<"}},
-		{model.SidesAcDc, `data-terminal="1" data-voltage="#ff0000"`, `data-terminal="2">`, false, []string{">~<", ">=<"}},
-		{"DC/DC", `data-terminal="1" data-voltage="#ff0000"`, `data-terminal="2" data-voltage="#0000ff"`, true, []string{">~<", ">~<"}},
+		{"", `data-terminal="1" data-voltage="#ff0000"`, `data-terminal="2" data-voltage="#0000ff"`, []string{">~<", ">~<"}},
+		{model.SidesAcAc, `data-terminal="1" data-voltage="#ff0000"`, `data-terminal="2" data-voltage="#0000ff"`, []string{">~<", ">~<"}},
+		{model.SidesDcAc, `data-terminal="1">`, `data-terminal="2" data-voltage="#0000ff"`, []string{">=<", ">~<"}},
+		{model.SidesAcDc, `data-terminal="1" data-voltage="#ff0000"`, `data-terminal="2">`, []string{">~<", ">=<"}},
+		{"DC/DC", `data-terminal="1" data-voltage="#ff0000"`, `data-terminal="2" data-voltage="#0000ff"`, []string{">~<", ">~<"}},
 	}
 	for _, c := range cases {
 		out := renderConverter(t, converterDiagram(c.sides), Interactive)
@@ -51,8 +50,8 @@ func TestRender_ConverterHalvesAndSides(t *testing.T) {
 				t.Errorf("sides %q: missing %q in\n%s", c.sides, want, out)
 			}
 		}
-		if got := strings.Contains(out, `<rect x="-4.5"`); got != c.middle {
-			t.Errorf("sides %q: middle drawn = %v, want %v", c.sides, got, c.middle)
+		if strings.Contains(out, `<rect`) || strings.Contains(out, "h 7 M") {
+			t.Errorf("sides %q: a middle \"=\" is drawn", c.sides)
 		}
 		outer := out[strings.Index(out, `<g id="7"`):]
 		outer = outer[:strings.Index(outer, ">")]

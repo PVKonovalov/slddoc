@@ -83,9 +83,8 @@ func withConverterVoltages(e model.Element, voltages map[int][2]int) model.Eleme
 
 // writeAcDcConverter draws an AC/DC converter (shape 330005): a 28 x 28 square on its horizontal axis (terminal 1 left, terminal 2
 // right) cut by its diagonal from bottom left to top right, each terminal's half (its two square edges, its "~" or "=" and its lead) a group of its own with
-// data-terminal and, for an AC half meeting a voltage, data-voltage; the diagonal and the middle "=" (drawn only when
-// both sides are AC) are neutral and carry neither. The outer group has no data-voltage.
-func writeAcDcConverter(w io.Writer, e model.Element, voltageColor map[int]string, background string, mode RenderMode) {
+// data-terminal and, for an AC half meeting a voltage, data-voltage; the diagonal is neutral and carries neither. The outer group has no data-voltage.
+func writeAcDcConverter(w io.Writer, e model.Element, voltageColor map[int]string, mode RenderMode) {
 	attrs := ` data-type="330005"`
 	if mode == Interactive {
 		attrs += ` data-editor-kind="element"`
@@ -131,10 +130,6 @@ func writeAcDcConverter(w io.Writer, e model.Element, voltageColor map[int]strin
 	}
 
 	fmt.Fprintf(w, "<path d=\"M %s L %s\" style=\"fill:none;stroke:%s;stroke-width:1\" />\n", pt(h, -h), pt(-h, h), converterNeutral)
-	if !model.ConverterSideDC(&e, 1) && !model.ConverterSideDC(&e, 2) {
-		fmt.Fprintf(w, "<rect x=\"-4.5\" y=\"-3.5\" width=\"9\" height=\"7\" style=\"fill:%s;stroke:none\" />\n", esc(background))
-		fmt.Fprintf(w, "<path d=\"M -3.5 -1.5 h 7 M -3.5 1.5 h 7\" style=\"fill:none;stroke:%s;stroke-width:1\" />\n", converterNeutral)
-	}
 	fmt.Fprint(w, "</g>\n")
 }
 

@@ -613,7 +613,7 @@ func renderElementLocal(w io.Writer, lib *SymbolLibrary, voltageColor map[int]st
 		return
 	}
 	if e.Class == model.ClassAcDcConverter {
-		writeAcDcConverter(w, e, voltageColor, background, mode)
+		writeAcDcConverter(w, e, voltageColor, mode)
 		return
 	}
 	if e.Class == model.ClassPackageSubstation {
