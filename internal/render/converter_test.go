@@ -117,3 +117,13 @@ func TestRender_ConverterOwnVoltageClasses(t *testing.T) {
 		t.Errorf("own classes not used:\n%s", out)
 	}
 }
+
+// A size step scales the whole drawing, strokes excepted, as it does for every template symbol.
+func TestRender_ConverterSizeStep(t *testing.T) {
+	d := converterDiagram("")
+	d.Elements[0].Scale = 2
+	out := renderConverter(t, d, Interactive)
+	if !strings.Contains(out, "scale(2)") || !strings.Contains(out, "stroke-width:0.5") {
+		t.Errorf("size step not applied:\n%s", out)
+	}
+}

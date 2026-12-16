@@ -1,6 +1,7 @@
 package render
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"math"
@@ -90,7 +91,11 @@ func writeAcDcConverter(w io.Writer, e model.Element, voltageColor map[int]strin
 		attrs += ` data-editor-kind="element"`
 	}
 	fmt.Fprintf(w, "<g id=\"%d\" data-name=\"%s\"%s transform=\"translate(%s,%s) rotate(%d)%s\">\n",
-		e.ID, esc(e.Name), attrs, model.FmtNum(e.X), model.FmtNum(e.Y), e.Orient, mirrorScale(e.Mirror))
+		e.ID, esc(e.Name), attrs, model.FmtNum(e.X), model.FmtNum(e.Y), e.Orient, mirrorScale(e.Mirror)+model.SizeStepScale(e))
+	// The size step scales the drawing (strokes keep their width, see SizeStepTemplate).
+	out := w
+	var body bytes.Buffer
+	w = &body
 
 	// Written for terminals above and below, then swapped (pt): the converter lies on its horizontal axis, terminal 1
 	// on the left and terminal 2 on the right; Orient turns it.
@@ -130,7 +135,12 @@ func writeAcDcConverter(w io.Writer, e model.Element, voltageColor map[int]strin
 	}
 
 	fmt.Fprintf(w, "<path d=\"M %s L %s\" style=\"fill:none;stroke:%s;stroke-width:1\" />\n", pt(h, -h), pt(-h, h), converterNeutral)
-	fmt.Fprint(w, "</g>\n")
+	if e.Scale != 0 {
+		io.WriteString(out, model.SizeStepTemplate(body.String(), model.SizeFactor(e.Scale)))
+	} else {
+		out.Write(body.Bytes())
+	}
+	fmt.Fprint(out, "</g>\n")
 }
 
 // writeUprightText writes a one-glyph text centred on (x, y) that stays upright whatever e's Orient and Mirror.
