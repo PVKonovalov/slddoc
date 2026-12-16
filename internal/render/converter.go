@@ -105,7 +105,7 @@ func writeAcDcConverter(w io.Writer, e model.Element, voltageColor map[int]strin
 		fmt.Sprintf("M %s L %s", pt(0, -span), pt(0, -h)),
 		fmt.Sprintf("M %s L %s", pt(0, span), pt(0, h)),
 	}
-	marks := [2][2]float64{{-5, -5}, {5, 5}}
+	marks := [2][2]float64{{-7, -7}, {7, 7}}
 	for i := range 2 {
 		dc := model.ConverterSideDC(&e, i+1)
 		color, voltage := converterNeutral, ""
@@ -131,8 +131,8 @@ func writeAcDcConverter(w io.Writer, e model.Element, voltageColor map[int]strin
 
 	fmt.Fprintf(w, "<path d=\"M %s L %s\" style=\"fill:none;stroke:%s;stroke-width:1\" />\n", pt(h, -h), pt(-h, h), converterNeutral)
 	if !model.ConverterSideDC(&e, 1) && !model.ConverterSideDC(&e, 2) {
-		fmt.Fprintf(w, "<rect x=\"-5\" y=\"-4\" width=\"10\" height=\"8\" style=\"fill:%s;stroke:none\" />\n", esc(background))
-		fmt.Fprintf(w, "<path d=\"M -4 -1.5 h 8 M -4 1.5 h 8\" style=\"fill:none;stroke:%s;stroke-width:1\" />\n", converterNeutral)
+		fmt.Fprintf(w, "<rect x=\"-4.5\" y=\"-3.5\" width=\"9\" height=\"7\" style=\"fill:%s;stroke:none\" />\n", esc(background))
+		fmt.Fprintf(w, "<path d=\"M -3.5 -1.5 h 7 M -3.5 1.5 h 7\" style=\"fill:none;stroke:%s;stroke-width:1\" />\n", converterNeutral)
 	}
 	fmt.Fprint(w, "</g>\n")
 }
