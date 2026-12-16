@@ -150,6 +150,7 @@ type (
 	SubstationSector   = model.SubstationSector
 	TableCell          = model.TableCell
 	TerminalDirection  = model.TerminalDirection
+	ConverterSides     = model.ConverterSides
 	TransformerWinding = model.TransformerWinding
 	VoltageClass       = model.VoltageClass
 	WindingScheme      = model.WindingScheme
@@ -261,6 +262,10 @@ const (
 	ClassSynchronousCompensator = model.ClassSynchronousCompensator
 	ClassSynchronousMotor       = model.ClassSynchronousMotor
 	ClassTwoTerminalBox         = model.ClassTwoTerminalBox
+	ClassAcDcConverter          = model.ClassAcDcConverter
+	SidesAcAc                   = model.SidesAcAc
+	SidesDcAc                   = model.SidesDcAc
+	SidesAcDc                   = model.SidesAcDc
 	ClassTable                  = model.ClassTable
 	ClassTable2                 = model.ClassTable2
 	ClassThyristor              = model.ClassThyristor

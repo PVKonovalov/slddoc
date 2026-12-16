@@ -1,0 +1,152 @@
+package render
+
+import (
+	"fmt"
+	"io"
+
+	"github.com/PVKonovalov/slddoc/internal/model"
+)
+
+// converterNeutral is the colour of what belongs to no terminal and of a half that is DC or meets no voltage.
+const converterNeutral = "gray"
+
+// ConverterTerminalVoltages gives each AC/DC converter of d (by element id) the VoltageClass of what its terminals 1
+// and 2 meet: the first wire on the terminal's node that carries one, otherwise the first other element on it (a
+// transformer by its winding at that port). 0 means none.
+func ConverterTerminalVoltages(d *model.Diagram) map[int][2]int {
+	out := map[int][2]int{}
+	for _, e := range d.Elements {
+		if e.Class != model.ClassAcDcConverter {
+			continue
+		}
+		var v [2]int
+		for _, p := range e.Ports {
+			n := 0
+			switch p.Name {
+			case "1":
+				n = 0
+			case "2":
+				n = 1
+			default:
+				continue
+			}
+			v[n] = voltageAtNode(d, p.Node, e.ID)
+		}
+		out[e.ID] = v
+	}
+	return out
+}
+
+func voltageAtNode(d *model.Diagram, node, self int) int {
+	for _, c := range d.Connectors {
+		if (c.From == node || c.To == node) && c.Voltage != 0 {
+			return c.Voltage
+		}
+	}
+	for i := range d.Elements {
+		o := &d.Elements[i]
+		if o.ID == self || o.Class == model.ClassAcDcConverter {
+			continue
+		}
+		for _, p := range o.Ports {
+			if p.Node != node {
+				continue
+			}
+			if o.Class == model.ClassPowerTransformer {
+				var k int
+				if _, err := fmt.Sscan(p.Name, &k); err == nil && k >= 1 && k <= len(o.Windings) && o.Windings[k-1].Voltage != 0 {
+					return o.Windings[k-1].Voltage
+				}
+				continue
+			}
+			if o.Voltage != 0 {
+				return o.Voltage
+			}
+		}
+	}
+	return 0
+}
+
+// withConverterVoltages returns e with its TerminalVoltages set from voltages when it is a converter.
+func withConverterVoltages(e model.Element, voltages map[int][2]int) model.Element {
+	if e.Class == model.ClassAcDcConverter {
+		e.TerminalVoltages = voltages[e.ID]
+	}
+	return e
+}
+
+// writeAcDcConverter draws an AC/DC converter (shape 330005): a 28 x 28 square cut by its diagonal from top right to
+// bottom left, each terminal's half (its two square edges, its "~" or "=" and its lead) a group of its own with
+// data-terminal and, for an AC half meeting a voltage, data-voltage; the diagonal and the middle "=" (drawn only when
+// both sides are AC) are neutral and carry neither. The outer group has no data-voltage.
+func writeAcDcConverter(w io.Writer, e model.Element, voltageColor map[int]string, background string, mode RenderMode) {
+	attrs := ` data-type="330005"`
+	if mode == Interactive {
+		attrs += ` data-editor-kind="element"`
+	}
+	fmt.Fprintf(w, "<g id=\"%d\" data-name=\"%s\"%s transform=\"translate(%s,%s) rotate(%d)%s\">\n",
+		e.ID, esc(e.Name), attrs, model.FmtNum(e.X), model.FmtNum(e.Y), e.Orient, mirrorScale(e.Mirror))
+
+	side := model.SideTerminals(&e)
+	pt := func(x, y float64) string {
+		if side {
+			x, y = y, x
+		}
+		return model.FmtNum(x) + " " + model.FmtNum(y)
+	}
+	const h, lead, span = 14.0, 6.0, 20.0
+	// Terminal 1 is on the top edge, terminal 2 on the bottom edge; the diagonal runs from (h,-h) to (-h,h).
+	edges := [2]string{
+		fmt.Sprintf("M %s L %s L %s", pt(h, -h), pt(-h, -h), pt(-h, h)),
+		fmt.Sprintf("M %s L %s L %s", pt(-h, h), pt(h, h), pt(h, -h)),
+	}
+	leads := [2]string{
+		fmt.Sprintf("M %s L %s", pt(0, -span), pt(0, -h)),
+		fmt.Sprintf("M %s L %s", pt(0, span), pt(0, h)),
+	}
+	marks := [2][2]float64{{-5, -5}, {5, 5}}
+	for i := range 2 {
+		dc := model.ConverterSideDC(&e, i+1)
+		color, voltage := converterNeutral, ""
+		if !dc {
+			if c := voltageColor[e.TerminalVoltages[i]]; c != "" {
+				color, voltage = c, fmt.Sprintf(" data-voltage=\"%s\"", esc(c))
+			}
+		}
+		fmt.Fprintf(w, "<g data-terminal=\"%d\"%s>\n", i+1, voltage)
+		fmt.Fprintf(w, "<path d=\"%s\" style=\"fill:none;stroke:%s;stroke-width:2\" />\n", edges[i], esc(color))
+		fmt.Fprintf(w, "<path d=\"%s\" style=\"fill:none;stroke:%s;stroke-width:2\" />\n", leads[i], esc(color))
+		mx, my := marks[i][0], marks[i][1]
+		if side {
+			mx, my = my, mx
+		}
+		glyph := "~"
+		if dc {
+			glyph = "="
+		}
+		writeUprightText(w, e, mx, my, glyph, color)
+		fmt.Fprint(w, "</g>\n")
+	}
+
+	fmt.Fprintf(w, "<path d=\"M %s L %s\" style=\"fill:none;stroke:%s;stroke-width:1\" />\n", pt(h, -h), pt(-h, h), converterNeutral)
+	if !model.ConverterSideDC(&e, 1) && !model.ConverterSideDC(&e, 2) {
+		fmt.Fprintf(w, "<rect x=\"-5\" y=\"-4\" width=\"10\" height=\"8\" style=\"fill:%s;stroke:none\" />\n", esc(background))
+		fmt.Fprintf(w, "<path d=\"M -4 -1.5 h 8 M -4 1.5 h 8\" style=\"fill:none;stroke:%s;stroke-width:1\" />\n", converterNeutral)
+	}
+	fmt.Fprint(w, "</g>\n")
+}
+
+// writeUprightText writes a one-glyph text centred on (x, y) that stays upright whatever e's Orient and Mirror.
+func writeUprightText(w io.Writer, e model.Element, x, y float64, glyph, color string) {
+	text := fmt.Sprintf("<text x=\"%s\" y=\"%s\" style=\"fill:%s;font-size:12px;font-family:Arial;text-anchor:middle;dominant-baseline:middle\">%s</text>\n",
+		model.FmtNum(x), model.FmtNum(y), esc(color), glyph)
+	switch {
+	case e.Mirror:
+		fmt.Fprintf(w, "<g transform=\"translate(%s,%s) scale(-1,1) rotate(%d) translate(%s,%s)\">\n%s</g>\n",
+			model.FmtNum(x), model.FmtNum(y), -e.Orient, model.FmtNum(-x), model.FmtNum(-y), text)
+	case e.Orient != 0:
+		fmt.Fprintf(w, "<g transform=\"rotate(%d,%s,%s)\">\n%s</g>\n", -e.Orient, model.FmtNum(x), model.FmtNum(y), text)
+	default:
+		io.WriteString(w, text)
+	}
+}

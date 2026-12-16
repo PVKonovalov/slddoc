@@ -654,6 +654,7 @@ larger side.
 | `rx`, `ry` | number | Arc | The SVG arc's own radii |
 | `rx` | number | Rectangle | Corner radius; 0 = square corners, capped at half the shorter side |
 | `terminal` | enum | any symbol whose template has `{terminal:top|bottom}` (StaticVarCompensator) | `top` (default) or `bottom`: the side of the body the terminal is on; the anchor stays the terminal |
+| `sides` | enum | AC/DC converter (`AcDcConverter`, 330005) | `AC/AC` (default, omitted: a back-to-back pole, the DC link inside), `DC/AC` or `AC/DC`: the kind of terminal 1 and terminal 2. An AC half is drawn "~" in the voltage colour of what its terminal meets (`data-voltage`), a DC half "=" in neutral grey; each half carries `data-terminal`. The middle "=" is drawn only for `AC/AC`. `DC/DC` does not exist (read as `AC/AC`). `terminal` `left`/`right` puts the terminals left and right |
 | `terminal` | enum | TwoTerminalBox | empty (default): terminals above and below the box; `left` or `right`: left and right of it |
 | `terminal` | enum | Device | `top` (default), `right`, `bottom` or `left`: the side its terminal is on as seen on the diagram, whatever its `orient` (`UprightTerminal`) |
 | `largeArc`, `sweep` | bool | Arc | The SVG arc's own large-arc and sweep flags |

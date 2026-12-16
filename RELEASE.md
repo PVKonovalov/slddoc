@@ -2,6 +2,9 @@
 
 Earlier history is in the commit messages and in sld-editor's RELEASE.md.
 
+- 2026-12-16: AC/DC converter (`ClassAcDcConverter`, shape 330005, CIM `CsConverter`): `Element.Sides`, a renderer that draws
+  each terminal's half as its own `data-terminal` group with the voltage of what the terminal meets, and `SideTerminals`.
+
 - 2026-12-06: `SourceParam.Unit` (`unit` attribute of `<param>`, XSLD_FORMAT §4.12): the PSCAD import stores a plain
   number and its unit apart ("100.0" and "MVA") instead of "100.0 [MVA]"; `SplitUnit` does the split, and a value that
   is no plain number stays whole. Older files load unchanged.

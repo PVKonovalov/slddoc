@@ -72,7 +72,7 @@ var elementDataTypes = map[string]bool{
 	"50":     true,
 	"44":     true,
 	// This editor's own CIM symbols.
-	"330001": true, "330002": true, "330003": true, "330004": true,
+	"330001": true, "330002": true, "330003": true, "330004": true, "330005": true,
 }
 
 // twoPortShapes maps a two-terminal shape code (see parseTwoPortDevice) to
@@ -97,6 +97,7 @@ var twoPortShapes = map[string]model.Class{
 	"146":    model.ClassPowerPole,
 	"156":    model.ClassResistor,
 	"330004": model.ClassTwoTerminalBox,
+	"330005": model.ClassAcDcConverter,
 }
 
 // unrecognizedShapeName gives a human-readable name for an xsde2svg
@@ -732,7 +733,7 @@ func Extract(raw []byte, source string, voltageHints map[string]string) (*model.
 			}
 			addElement(el, nil, "")
 
-		case "41", "42", "43", "71", "162", "320006", "49", "33", "34", "35", "203", "388", "37", "29", "76", "154", "14", "51", "56", "32", "146", "156", "330004":
+		case "41", "42", "43", "71", "162", "320006", "49", "33", "34", "35", "203", "388", "37", "29", "76", "154", "14", "51", "56", "32", "146", "156", "330004", "330005":
 			el, ports, voltage, err := parseTwoPortDevice(n, twoPortShapes[dt], dt)
 			if err != nil {
 				report.Failed = append(report.Failed, n.Attr("id"))

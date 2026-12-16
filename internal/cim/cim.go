@@ -138,6 +138,7 @@ var cimClasses = map[model.Class]cimClassInfo{
 	model.ClassLoad:                   {roleEquipment, famInjection},
 	model.ClassNetworkInfeed:          {roleEquipment, famInjection},
 	model.ClassStaticVarCompensator:   {roleEquipment, []string{"StaticVarCompensator"}},
+	model.ClassAcDcConverter:          {roleEquipment, []string{"CsConverter"}},
 	model.ClassJunctionPoint:          {rolePassThrough, nil},
 	model.ClassConnectorPoint:         {rolePassThrough, nil},
 	model.ClassConnectorArrow:         {rolePassThrough, nil},

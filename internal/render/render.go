@@ -374,6 +374,7 @@ var ShapeName = map[string]string{
 	"330002": "Network infeed",
 	"330003": "Static var compensator",
 	"330004": "Two-terminal box",
+	"330005": "AC/DC converter",
 	"385":    "Package substation",
 	"386":    "Enclosed substation",
 	"335":    "Road",
@@ -609,6 +610,10 @@ func renderElementLocal(w io.Writer, lib *SymbolLibrary, voltageColor map[int]st
 		// Windings — not template substitution — so it bypasses the
 		// template lookup below the same way ClassBusBarSection does.
 		writePowerTransformer(w, e, voltageColor, color, mode)
+		return
+	}
+	if e.Class == model.ClassAcDcConverter {
+		writeAcDcConverter(w, e, voltageColor, background, mode)
 		return
 	}
 	if e.Class == model.ClassPackageSubstation {
@@ -917,6 +922,7 @@ func Render(d *model.Diagram, lib *SymbolLibrary, w io.Writer, mode RenderMode, 
 	fpiColors := newStateColorSet(fpiStateColorLegend)
 
 	background := diagramBackground(d)
+	converterVoltages := ConverterTerminalVoltages(d)
 
 	fmt.Fprintf(w, "<?xml version=\"1.0\"?>\n<svg width=\"%s\" height=\"%s\" style=\"stroke-width: 0px; background-color: %s;\" xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\">\n",
 		model.FmtNum(d.Width), model.FmtNum(d.Height), esc(background))
@@ -968,6 +974,7 @@ func Render(d *model.Diagram, lib *SymbolLibrary, w io.Writer, mode RenderMode, 
 			if layerZ[e.Layer] != group {
 				continue
 			}
+			e = withConverterVoltages(e, converterVoltages)
 			if z := elementZOrder[e.Class]; z > 0 {
 				elevated[z] = append(elevated[z], e)
 				continue
@@ -1084,6 +1091,7 @@ func RenderFragments(d *model.Diagram, lib *SymbolLibrary, ids []int, mode Rende
 	stateColors := newStateColorSet(diagramStateLegend(d, stateColorLegend))
 	fpiColors := newStateColorSet(fpiStateColorLegend)
 
+	converterVoltages := ConverterTerminalVoltages(d)
 	want := make(map[int]bool, len(ids))
 	for _, id := range ids {
 		want[id] = true
@@ -1097,6 +1105,7 @@ func RenderFragments(d *model.Diagram, lib *SymbolLibrary, ids []int, mode Rende
 		if !want[e.ID] {
 			continue
 		}
+		e = withConverterVoltages(e, converterVoltages)
 		var buf bytes.Buffer
 		renderElementLayered(&buf, lib, voltageColor, stateColors, fpiColors, defaultFPIText, diagramBackground(d), e, &missing, seenMissing, mode)
 		fragments[e.ID] = buf.String()

@@ -654,6 +654,10 @@ const (
 	// terminals, above and below it or (SideTerminals) left and right of it; the box itself never turns. It stands
 	// for no CIM equipment; the CIM export passes its connection through.
 	ClassTwoTerminalBox Class = "TwoTerminalBox"
+	// ClassAcDcConverter (shape 330005) is this editor's own converter: one square with two terminals, by default
+	// both AC (a back-to-back pole with its DC link inside), each side AC or DC as Element.Sides says. A CIM
+	// CsConverter.
+	ClassAcDcConverter Class = "AcDcConverter"
 )
 
 // TableCell is one cell of a Table2 (shape 313) grid. Row/Col are its 0-based top-left grid position. A merged cell
@@ -862,6 +866,11 @@ type Element struct {
 	// For a Two-terminal box (330004) TerminalLeft or TerminalRight puts its terminals left and right (SideTerminals).
 	// For a Device (130) it is the side of its terminal as seen on the diagram, whatever its Orient (UprightTerminal).
 	Terminal TerminalDirection `xml:"terminal,attr,omitempty" json:"terminal,omitempty"`
+	// Sides is an AC/DC converter's (330005) kind of terminal 1 and 2: SidesAcAc (empty), SidesDcAc or SidesAcDc.
+	Sides ConverterSides `xml:"sides,attr,omitempty" json:"sides,omitempty"`
+	// TerminalVoltages is set by the renderer on its own copy of a converter: the VoltageClass.ID each of its two
+	// terminals meets (0 = none). Never stored.
+	TerminalVoltages [2]int `xml:"-" json:"-"`
 	// LineStyle is a Line's (shape 1) own dash pattern, a Rectangle's (3)
 	// border dash (the Container's (310) solid/dotted/dashed), a Table's (312)
 	// own box border dash pattern, or a Table2's (313) own grid line dash
@@ -1086,10 +1095,31 @@ const (
 	GroundingResistor NeutralGrounding = "resistor"
 )
 
-// SideTerminals reports whether e is a Two-terminal box with its terminals left and right: its library terminals
-// (above and below) are then taken with x and y swapped.
+// ConverterSides is the kind of each terminal of an AC/DC converter, terminal 1 first and 2 second.
+type ConverterSides string
+
+const (
+	SidesAcAc ConverterSides = "AC/AC"
+	SidesDcAc ConverterSides = "DC/AC"
+	SidesAcDc ConverterSides = "AC/DC"
+)
+
+// ConverterSideDC reports whether terminal n (1 or 2) of converter e is a DC side. An unknown value, and DC/DC, which
+// a converter does not have, read as AC/AC.
+func ConverterSideDC(e *Element, n int) bool {
+	switch e.Sides {
+	case SidesDcAc:
+		return n == 1
+	case SidesAcDc:
+		return n == 2
+	}
+	return false
+}
+
+// SideTerminals reports whether e is a Two-terminal box or an AC/DC converter with its terminals left and right: its
+// library terminals (above and below) are then taken with x and y swapped.
 func SideTerminals(e *Element) bool {
-	return e.Class == ClassTwoTerminalBox && (e.Terminal == TerminalLeft || e.Terminal == TerminalRight)
+	return (e.Class == ClassTwoTerminalBox || e.Class == ClassAcDcConverter) && (e.Terminal == TerminalLeft || e.Terminal == TerminalRight)
 }
 
 // UprightTerminal reports whether e's terminal ignores its Orient and Mirror: a Device (meter) has its one terminal on
