@@ -283,3 +283,4 @@ Earlier history is in the commit messages and in sld-editor's RELEASE.md.
   ends in the report.
 - 2026-12-03: PSCAD import: the possible R-R//L source type and a flattened module's connection assumption are logged;
   every assumption of the format notes has a test.
+- 2026-12-19: FPI data-stroke-style lists plain state colors, without the trailing "/".

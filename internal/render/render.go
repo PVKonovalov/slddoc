@@ -109,19 +109,17 @@ type stateColorSet struct {
 }
 
 // newStateColorSet builds the lookup and the legends rdss-dms recolors by state:
-// data-fill="0:c0,1:c1" (fill) and data-stroke-style="0:c0/,1:c1/" (stroke color, dash kept).
+// data-fill="0:c0,1:c1" (fill) and data-stroke-style="0:c0,1:c1" (stroke color, dash kept).
 func newStateColorSet(colors []StateColor) stateColorSet {
 	set := stateColorSet{colors: make(map[int]string, len(colors))}
 	fills := make([]string, len(colors))
-	strokes := make([]string, len(colors))
 	for i, c := range colors {
 		set.colors[c.State] = c.Color
 		fills[i] = fmt.Sprintf("%d:%s", c.State, c.Color)
-		strokes[i] = fmt.Sprintf("%d:%s/", c.State, c.Color)
 	}
 	if len(colors) > 0 {
 		set.fillAttr = fmt.Sprintf(` data-fill="%s"`, esc(strings.Join(fills, ",")))
-		set.strokeStyleAttr = fmt.Sprintf(` data-stroke-style="%s"`, esc(strings.Join(strokes, ",")))
+		set.strokeStyleAttr = fmt.Sprintf(` data-stroke-style="%s"`, esc(strings.Join(fills, ",")))
 	}
 	return set
 }

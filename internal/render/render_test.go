@@ -1394,7 +1394,7 @@ func TestRender_IndicatorLiveStateLegends(t *testing.T) {
 	}
 	out := buf.String()
 	for _, want := range []string{
-		`style="stroke:red" data-stroke-style="0:lime/,1:red/"`,
+		`style="stroke:red" data-stroke-style="0:lime,1:red"`,
 		`style="fill:red" data-fill="0:lime,1:red"`,
 		`data-text="0:→,1:←"`,
 		`>←</text>`,
