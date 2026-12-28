@@ -622,6 +622,11 @@ classes; elsewhere they are ignored.
 The state → color legend (`0:red, 1:lawngreen, 2:yellow` for switching devices)
 is a renderer setting, not stored in the diagram.
 
+In the rendered SVG a ground switch (54) is two groups inside its element group, coloured apart by consumers:
+`<g data-terminal="1" data-voltage="…">` (the lead and the fixed contact on the network side) and `<g data-terminal="2">`
+(the blade, the other contact and the ground mark; no `data-voltage`, gray). The `.xsld` has its one port as before,
+and the older one-group SVG imports the same.
+
 ### 6.2 Points-based shapes — `<geometry>`
 
 These shapes are drawn from their own `<geometry><point/>...</geometry>`

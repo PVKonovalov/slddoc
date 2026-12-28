@@ -2,6 +2,7 @@
 
 Earlier history is in the commit messages and in sld-editor's RELEASE.md.
 
+- 2026-12-28: Ground switch (54) SVG in two halves: format note; old and new forms import alike (tests).
 - 2026-12-16: AC/DC converter (`ClassAcDcConverter`, shape 330005, CIM `CsConverter`): `Element.Sides`, a renderer that draws
   each terminal's half as its own `data-terminal` group with the voltage of what the terminal meets, and `SideTerminals`.
 
