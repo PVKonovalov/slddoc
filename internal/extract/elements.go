@@ -889,35 +889,12 @@ func parseGround(n *svgtree.RawNode) (model.Element, []model.Point, string, erro
 	}, []model.Point{port}, n.Attr("data-voltage"), nil
 }
 
-// parseGroundSwitch handles shape 54 (ground switch): a single electrical
-// port at the stub's free end, where the wire meets it — the first path's
-// own first point ("M x y+yx", see below), rotated about the anchor. (The
-// port used to be the anchor itself, Scale(s, 12) away from the wire end,
-// beyond buildTopology's snapTolerance, so no ground switch connected.) Real instances appear both
-// with and without a rotate() transform (element_54.go only emits one when
-// its own computed angle is non-zero) — when absent, the anchor is
-// recovered from the drawn path's own geometry instead, the same
-// "real instance never guaranteed a transform" gap PackageSubstation/
-// EnclosedSubstation's own substationAnchorFromGeometry fixed for those two
-// shapes (see that function's own doc comment). Unlike a simple "first
-// point" fallback (Ground/31's own, where the formula's first M point *is*
-// the anchor), element_54.go's own first path always starts drawing at a
-// fixed *offset* from the anchor — "M x y+yx v -tail ..." where x is the
-// anchor's own X (never offset) but y+yx is the anchor's own Y plus a
-// scale-dependent vertical offset — so recovering Y needs that offset
-// undone. yx and tail are both Scale(scaleChosed, N) of fixed source
-// constants (12 and 9 respectively, in the common/plain draw branch every
-// real corpus instance found actually uses — see this function's own doc
-// comment on ShortDraw/CustomView not being modeled) that scale together,
-// so their ratio (tail/yx = 9/12 = 0.75) holds regardless of any given
-// diagram's own scale factor — confirmed against all 2856 real corpus
-// instances found carrying a rotate() (whose true anchor is directly
-// knowable from that transform's own center, letting yx be recovered
-// independently and checked): every single one matches this exact ratio,
-// so no real instance found uses ShortDraw/CustomView's own different
-// ratios (0.583/1.286) instead. yx is therefore recovered as
-// tail*(12/9) from the path's own first segment (whatever its own real
-// scale), without needing to know or guess that diagram's scale factor.
+// parseGroundSwitch handles shape 54 (ground switch): a single electrical port at the lead's free end, the first
+// point of the first path, turned about the anchor. The anchor is the rotate() center; without one it lies on the
+// lead's axis, the matched form's lead above the free end (groundSwitchDrawing), and tail*12/9 above it for a drawing
+// of no known form. Size step and Mirror come from the transform as this editor writes them, the size step of
+// xsde2svg markup from the form (its data-scale, where present, overrides it in applySourceAttrs; xsde2svg draws no
+// mirrored ground switch).
 func parseGroundSwitch(n *svgtree.RawNode) (model.Element, []model.Point, string, error) {
 	id, err := parseElementID(n)
 	if err != nil {
@@ -936,15 +913,27 @@ func parseGroundSwitch(n *svgtree.RawNode) (model.Element, []model.Point, string
 		return model.Element{}, nil, "", fmt.Errorf("slddoc: ground switch %s: first path has fewer than 2 points", n.Attr("id"))
 	}
 	p0, p1 := subpaths[0][0], subpaths[0][1]
+	form, known := groundSwitchDrawing(paths)
 	var anchor model.Point
 	var orient int
 	if angle, center, ok := parseRotate(n.Attr("transform")); ok {
 		anchor, orient = center, angle
 	} else {
-		tail := p0.Y - p1.Y
-		anchor = model.Point{X: p0.X, Y: p0.Y - tail*12/9}
+		lead := form.lead
+		if !known {
+			lead = (p0.Y - p1.Y) * 12 / 9
+		}
+		anchor = model.Point{X: p0.X, Y: p0.Y - lead}
 	}
-	port := model.Rotate(p0, anchor, float64(orient))
+	step, sized := transformSizeStep(n.Attr("transform"))
+	free := p0
+	if sized {
+		f := model.SizeFactor(step)
+		free = model.Point{X: anchor.X + (p0.X-anchor.X)*f, Y: anchor.Y + (p0.Y-anchor.Y)*f}
+	} else if known {
+		step = form.step
+	}
+	port := model.Rotate(free, anchor, float64(orient))
 
 	return model.Element{
 		ID:     id,
@@ -955,6 +944,8 @@ func parseGroundSwitch(n *svgtree.RawNode) (model.Element, []model.Point, string
 		X:      anchor.X,
 		Y:      anchor.Y,
 		Orient: orient,
+		Mirror: transformMirrored(n.Attr("transform")),
+		Scale:  step,
 		State:  parseState(n),
 		Ports:  []model.Port{{Name: "1"}},
 	}, []model.Point{port}, n.Attr("data-voltage"), nil
