@@ -287,3 +287,4 @@ Earlier history is in the commit messages and in sld-editor's RELEASE.md.
   every assumption of the format notes has a test.
 - 2026-12-19: FPI data-stroke-style lists plain state colors, without the trailing "/".
 - 2026-12-29: CIM class table refuses import rows that swap series and shunt equipment (sld-editor).
+- 2026-12-29: CheckSeriesReactors: series reactors with one side leading only to ground (sld-editor).

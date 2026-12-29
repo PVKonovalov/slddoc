@@ -11,6 +11,7 @@ import (
 	"github.com/PVKonovalov/slddoc/internal/model"
 	"github.com/PVKonovalov/slddoc/internal/render"
 	"github.com/PVKonovalov/slddoc/internal/repair"
+	"github.com/PVKonovalov/slddoc/internal/seriesreactor"
 	"github.com/PVKonovalov/slddoc/internal/windingorder"
 )
 
@@ -418,6 +419,10 @@ func ToCyrillic(name string) (string, bool) { return model.ToCyrillic(name) }
 // CheckWindingOrder lists the transformers whose windings are not in descending voltage (end 1 the highest) and those
 // whose voltages are not all known; see windingorder.Check.
 func CheckWindingOrder(d *Diagram) WindingOrderReport { return windingorder.Check(d) }
+
+// CheckSeriesReactors returns the ids of the series reactors with one side leading only to ground, see
+// seriesreactor.Check.
+func CheckSeriesReactors(d *Diagram) []int { return seriesreactor.Check(d) }
 
 // ReorderWindings puts the windings of the transformers in ids (empty: all misordered ones) in descending voltage,
 // moving only data (each winding keeps its drawing Slot) and returns the number changed; see windingorder.Reorder.

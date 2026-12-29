@@ -244,6 +244,12 @@ func swapsReactance(cls string, c model.Class) bool {
 	return false
 }
 
+// IsPassThrough reports whether element class c is a drawing helper: no equipment, its ports join nodes.
+func IsPassThrough(c model.Class) bool {
+	info, ok := cimClasses[c]
+	return ok && info.role == rolePassThrough
+}
+
 // Of returns the CIM classes an element of shape code can be exported as, its default first; nil when it isn't
 // exported as equipment.
 func (t CIMClassTable) Of(code string) []string {
