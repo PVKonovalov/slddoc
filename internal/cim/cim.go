@@ -174,7 +174,8 @@ type CIMClassTable struct {
 
 // NewCIMClassTable checks and builds the table. shapes maps each shape code of the element library to its element
 // class; export and draw are as in CIMClassTable. Every export class must be one the export writes alike for the
-// shape's element class, listed once; every draw key a CIM class or one of its variants, its shape in the library.
+// shape's element class, listed once; every draw key a CIM class or one of its variants, its shape in the library, and none may draw a series compensator as a shunt or
+// the reverse.
 // Returns the shapes exported as equipment that export leaves out (sorted), which are not exported.
 func NewCIMClassTable(shapes map[string]model.Class, export map[string][]string, draw map[string]string) (CIMClassTable, []string, error) {
 	t := CIMClassTable{export: map[string][]string{}, draw: map[string]string{}}
@@ -212,6 +213,9 @@ func NewCIMClassTable(shapes map[string]model.Class, export map[string][]string,
 		if _, known := shapes[code]; !known || code == LinkToObjectCode {
 			return CIMClassTable{}, nil, fmt.Errorf("cim.import: %q: no shape %q in the element library", key, code)
 		}
+		if swapsReactance(cls, shapes[code]) {
+			return CIMClassTable{}, nil, fmt.Errorf("cim.import: %q: shape %q (%s) swaps series and shunt equipment", key, code, shapes[code])
+		}
 		t.draw[key] = code
 	}
 	var missing []string
@@ -225,6 +229,19 @@ func NewCIMClassTable(shapes map[string]model.Class, export map[string][]string,
 	}
 	slices.Sort(missing)
 	return t, missing, nil
+}
+
+// swapsReactance reports whether drawing CIM class cls as a symbol of element class c turns series equipment into a
+// shunt or a shunt into series equipment.
+func swapsReactance(cls string, c model.Class) bool {
+	family := cimClasses[c].family
+	switch cls {
+	case "SeriesCompensator":
+		return slices.Equal(family, famShunt)
+	case "LinearShuntCompensator", "NonlinearShuntCompensator", "PetersenCoil":
+		return slices.Equal(family, famSeries)
+	}
+	return false
 }
 
 // Of returns the CIM classes an element of shape code can be exported as, its default first; nil when it isn't

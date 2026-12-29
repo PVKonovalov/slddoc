@@ -2,6 +2,9 @@ package cim
 
 import (
 	"maps"
+	"strconv"
+	"strings"
+	"testing"
 
 	"github.com/PVKonovalov/slddoc/internal/model"
 )
@@ -77,4 +80,22 @@ func testExport(opt CIMOptions) CIMOptions {
 		opt.Classes = testCIMTable
 	}
 	return opt
+}
+
+func TestCIMClassTableRefusesSwappedReactors(t *testing.T) {
+	shapes := map[string]model.Class{"37": model.ClassReactor, "397": model.ClassReactorShunt}
+	for key, code := range map[string]string{
+		"SeriesCompensator": "397", "LinearShuntCompensator": "37", "LinearShuntCompensator.reactor": "37",
+		"NonlinearShuntCompensator": "37", "PetersenCoil": "37",
+	} {
+		_, _, err := NewCIMClassTable(shapes, nil, map[string]string{key: code})
+		if err == nil || !strings.Contains(err.Error(), strconv.Quote(key)) {
+			t.Errorf("%s drawn as %s: %v", key, code, err)
+		}
+	}
+	for code, class := range map[string]string{"37": "LinearShuntCompensator", "397": "SeriesCompensator"} {
+		if _, _, err := NewCIMClassTable(shapes, map[string][]string{code: {class}}, nil); err == nil {
+			t.Errorf("%s exported as %s is accepted", code, class)
+		}
+	}
 }
